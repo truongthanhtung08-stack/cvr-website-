@@ -1052,7 +1052,8 @@ export default function FilterBar({
           (cvrKq) — bấm là về đúng trang khách đứng gõ tìm (luật một vòng tìm: trang kết quả thay nhau nên một bước lùi là về chỗ gõ) */}
       {!compact && veChoGo && (
         <button type="button" aria-label="Quay lại chỗ đang tìm" title="Quay lại chỗ đang tìm" onClick={() => history.back()}
-          className="-ml-1 -mr-1.5 flex h-10 w-7 shrink-0 items-center justify-center rounded-full text-cvr-ink active:bg-cvr-surface sm:h-12">
+          // Trang đã có thanh "‹ tên trang" (BackBar — trang tin, dự án mở danh sách "Xem thêm" tại chỗ) → không vẽ ‹ thứ hai (anh 03/12/2026)
+          className="-ml-1 -mr-1.5 flex h-10 w-7 shrink-0 items-center justify-center rounded-full text-cvr-ink active:bg-cvr-surface sm:h-12 max-lg:[html:has(.thanh-quay-lai)_&]:hidden">
           {/* cùng kiểu nút ‹ của màn tìm (mũi tên trơn), gọn, cao bằng ô tìm, căn giữa theo ô */}
           <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
         </button>

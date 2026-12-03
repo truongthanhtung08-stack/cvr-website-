@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import ListingSlider from "@/components/ListingSlider";
 import ListingBrowser from "@/components/ListingBrowser";
 import { useHomeSection } from "@/components/HomeExpand";
@@ -22,6 +23,7 @@ export default function ListingShowcase({
   idsDayDu,
   khoangTren = "mt-khoi",
   daXem = false,
+  xemThemDen,
 }: {
   items: Listing[];
   emptyNote?: string;
@@ -41,6 +43,8 @@ export default function ListingShowcase({
   // Khoảng cách phía trên khối (trang tin: mt-14). Trang chủ truyền "" — khoảng cách do khung khối trang chủ lo, đồng đều mọi khối.
   khoangTren?: string;
   daXem?: boolean;
+  // Có → "Xem thêm" sang hẳn trang danh mục này (Bất động sản tương tự ở trang tin, anh 03/12/2026), không mở danh sách tại chỗ
+  xemThemDen?: string;
 }) {
   const { expanded, hidden, toggle } = useHomeSection(sectionKey);
 
@@ -84,6 +88,14 @@ export default function ListingShowcase({
           "Đã xem" luôn có: Xem thêm ra danh sách chung */}
       {(daXem || (idsDayDu?.length ?? items.length) > 8) && (
       <div className="mt-6 flex justify-center">
+        {xemThemDen ? (
+          <Link href={xemThemDen} className="btn-xemthem">
+            Xem thêm
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </Link>
+        ) : (
         <button
           type="button"
           onClick={toggle}
@@ -94,6 +106,7 @@ export default function ListingShowcase({
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
+        )}
       </div>
       )}
     </div>

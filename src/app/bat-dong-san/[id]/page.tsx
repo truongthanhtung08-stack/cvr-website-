@@ -36,7 +36,7 @@ import { rentCategories, saleCategories } from "@/lib/categories";
 import { khuVucList } from "@/lib/khuVuc";
 import LienKetPseo from "@/components/LienKetPseo";
 import { getProject, getProjects } from "@/lib/contentDb";
-import { normalizeVi, cungDuAn } from "@/lib/filters";
+import { normalizeVi, cungDuAn, nhomCuaLoaiHinh } from "@/lib/filters";
 import { tierFromBadge, getTier } from "@/lib/packages";
 import { chuanHoaSdt } from "@/lib/phone";
 import ThuGonTrang from "@/components/ThuGonTrang";
@@ -368,7 +368,9 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     samePurpose,
     (x) =>
       // Tin cùng dự án LÊN ĐẦU "Bất động sản tương tự" (chủ dự án 22/10/2026), kể cả mã dự án ghi lệch chút ít; tin khác dự án sau
-      (l.projectSlug && cungDuAn(x.projectSlug, l.projectSlug) ? 8 : 0) +
+      // 03/12/2026 (anh): CÙNG LOẠI HÌNH trước (nhóm cha bộ lọc), rồi mới gần nơi — trước đây nơi nặng hơn loại hình nên tin nhà ra đất
+      (l.projectSlug && cungDuAn(x.projectSlug, l.projectSlug) ? 20 : 0) +
+      (nhomCuaLoaiHinh(x.type, x.purpose) === nhomCuaLoaiHinh(l.type, l.purpose) ? 10 : 0) +
       (curDistrict && districtOf(x.location) === curDistrict ? 4 : 0) +
       (provinceOf(x.location) === curProvince ? 2 : 0) +
       (x.type === l.type ? 1 : 0) +
@@ -400,6 +402,17 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     const phuong = phuongCuaTin(l);
     const thanhPho = phuong ? THANH_PHO.find((t) => normalizeVi(t.tinh) === normalizeVi(tinh.name) && t.phuong.some((p) => normalizeVi(p) === normalizeVi(phuong))) : undefined;
     return duongDanPhanCap({ muc, tinh, ...(cat ? { cat } : {}), ...(thanhPho ? { thanhPho } : phuong ? { phuong } : {}) });
+  })();
+
+  // "Xem thêm" khối Bất động sản tương tự → TRANG DANH MỤC loại hình + tỉnh của tin (chuẩn trang nhà đất, anh 03/12/2026): trang có địa
+  // chỉ riêng, 20 tin/trang (10 + Xem thêm), Back về lại tin. Không có loại hình / tỉnh thì về trang Mua bán / Cho thuê.
+  const trangDanhMuc = (() => {
+    const muc = laTinThue(l.purpose) ? "thue" : "ban";
+    const tinh = khuVucList.find((k) => normalizeVi(k.name) === normalizeVi(tinhCuaTin(l)));
+    const cat = (muc === "thue" ? rentCategories : saleCategories).find((c) => c.types.includes(l.type));
+    const goc = muc === "thue" ? "/cho-thue" : "/mua-ban";
+    if (!tinh || !cat) return goc;
+    return duongDanPhanCap({ muc, tinh, cat }).at(-1)?.href ?? goc;
   })();
 
   // MENU DÍNH theo mục — cuộn tới đâu sáng mục đó (giống trang dự án).
@@ -852,7 +865,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           {hetHan && (
             <div>
               <ListingShowcase
-                items={relatedNhe} idsDayDu={relatedIds}
+                items={relatedNhe} idsDayDu={relatedIds} xemThemDen={trangDanhMuc}
                 sectionKey="bds-danh-cho-ban-mb"
                 purpose={purpose === "thue" || purpose === "can-thue" ? "thue" : "ban"}
                 title="Bất động sản dành cho bạn"
@@ -864,7 +877,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           )}
           {!hetHan && (
           <ListingShowcase
-            items={relatedNhe} idsDayDu={relatedIds}
+            items={relatedNhe} idsDayDu={relatedIds} xemThemDen={trangDanhMuc}
             sectionKey="bds-tuong-tu"
             purpose={purpose === "thue" || purpose === "can-thue" ? "thue" : "ban"}
             title="Bất động sản tương tự"

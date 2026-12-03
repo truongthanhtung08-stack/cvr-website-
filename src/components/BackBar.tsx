@@ -248,6 +248,12 @@ export default function BackBar() {
       else router.push(tangCha);
       return;
     }
+    // Đang mở danh sách "Xem thêm" tại chỗ (HomeExpand, dấu clSection) → ‹ đóng danh sách về trang đang xem, kể cả trang vào thẳng
+    // từ Google (03/12/2026: thanh này là nút ‹ duy nhất khi danh sách mở — nút ‹ cạnh ô tìm đã ẩn).
+    if (typeof window !== "undefined" && window.history.state?.clSection) {
+      window.history.back();
+      return;
+    }
     // NÚT BACK = LÙI THẬT. Còn lịch sử thì lùi đúng trang vừa xem.
     if (typeof window !== "undefined" && window.history.length > 1 && !laTrangVao()) {
       router.back();
