@@ -13,3 +13,12 @@ export const loiCuaTrang = (duong: string): string | undefined => bang[duong]?.l
 export const loiChoCon = (duong: string): string | undefined => bang[duong]?.loi || bang[duong]?.loiCon || undefined;
 // Trang lõi anh đánh x (ưu tiên 2–3): pseo.ts giữ trang này khi trùng tin với trang con của nó
 export const laLoiUuTien = (duong: string): boolean => !!bang[duong]?.uuTien;
+
+// TỪ KHOÁ THEO TRANG (anh 03/12/2026: "sau này bổ sung cũng chỉ là bổ sung từ khoá"): Admin → Từ khoá lõi nạp tệp có sheet "Kế hoạch"
+// (Tỉnh thành · Mục đích · Seed · Longtail · Title Google · Trang / URL) → site_content tu_khoa_loi.tuKhoaTrang = { đường dẫn: [Seed…, Longtail…] }
+// → khối "Tìm kiếm phổ biến" đọc ở đây. Khoá = TRANG ĐÍCH logic (vd phường); trang đích chưa mở (chưa có tin) thì từ khoá hiện ở trang cha gần nhất đang mở — pseo.trangGom. Chưa nạp → pseo.ts dùng bản src/data/nhom-tu-khoa.json. Không cần Push.
+type TuTrang = Record<string, { loi?: string; ds: string[] }>;
+let tuTrang: TuTrang | null = null;
+export function datTuKhoaTrang(t: TuTrang) { if (JSON.stringify(t) !== JSON.stringify(tuTrang)) { tuTrang = t; phienBan++; } }
+export const tatCaTuKhoaTrang = (): [string, { loi?: string; ds: string[] }][] => (tuTrang ? Object.entries(tuTrang) : []);
+export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];

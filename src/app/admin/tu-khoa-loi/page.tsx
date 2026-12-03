@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 type KetQua = { doi: { trang: string; cu: string; moi: string }[]; giu: string[]; soDong: number };
 type HienTai = KetQua & { tenTep?: string; capNhat?: string };
 type DongTheoDoi = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean; daIndex: boolean; xin: string | null;
-  loTrinh?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string };
+  loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string };
 type TheoDoi = { nguong: number; dong: DongTheoDoi[] };
 // MỘT BẢNG = ĐÚNG FILE (13/11/2026): lọc theo trạng thái thật trên web
 // Anh 21/11/2026: "link nào đã index, link mở chưa index, top — để có kế hoạch index hằng ngày" + trang thiếu tin để giao Cowork.
@@ -17,12 +17,23 @@ const LOC = [
 ] as const;
 type Loc = (typeof LOC)[number][0];
 const ngayVn = (s: string) => s.split("-").reverse().slice(0, 2).join("/");
+// Ô nhiều câu: hiện 3 câu đầu, bấm xem hết
+function DsCau({ s }: { s: string }) {
+  const ds = s.split("\n").map((x) => x.trim()).filter(Boolean);
+  if (ds.length <= 3) return <div className="text-cvr-body">{ds.map((c) => <div key={c}>{c}</div>)}</div>;
+  return (
+    <details className="text-cvr-body">
+      <summary className="cursor-pointer">{ds.slice(0, 3).map((c) => <div key={c}>{c}</div>)}<span className="text-xs text-cvr-muted">+ {ds.length - 3} câu</span></summary>
+      {ds.slice(3).map((c) => <div key={c}>{c}</div>)}
+    </details>
+  );
+}
 
 export default function TuKhoaLoiPage() {
   const [hienTai, setHienTai] = useState<HienTai | null>(null);
   const [td, setTd] = useState<TheoDoi | null>(null);
-  const [loc, setLoc] = useState<Loc>("mo");
-  const [muc, setMuc] = useState<"ban" | "thue">("ban");
+  const [loc, setLoc] = useState<Loc>("tat-ca");
+  const [muc, setMuc] = useState<"" | "ban" | "thue">("");
   const [tim, setTim] = useState("");
   const [kv, setKv] = useState(""); // 7 khu vực (cột A của file)
   const [lh, setLh] = useState(""); // nhóm loại hình (cột "Loại hình" của file)
@@ -106,15 +117,19 @@ export default function TuKhoaLoiPage() {
         // GỌN (anh 21/11/2026: "Admin rất lộn xộn — ngắn gọn, đơn giản"): MỘT DÒNG = MỘT TRANG; các câu cùng trỏ một trang
         // (Nhà đất / Bất động sản …, gần biển / ven biển) gộp chung dòng. Cột: Khu vực · Câu · Tin · Index · Hạng · Cần làm.
         const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-        const goc = td.dong.filter((d) => d.trongBang && d.muc === muc && (!kv || d.khuVuc === kv || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.longtail ?? ""} ${d.trang}`).includes(bo(tim))));
+        const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.longtail ?? ""} ${d.trang}`).includes(bo(tim))));
         const gom = new Map<string, DongTheoDoi & { cau: string[] }>();
         for (const d of goc) {
           const k = d.trang || `chua|${d.longtail}`;
           const c = gom.get(k);
-          if (c) { if (d.longtail && !c.cau.includes(d.longtail)) c.cau.push(d.longtail); c.top ||= d.top; c.hang ||= d.hang; c.lich ||= d.lich; }
+          if (c && d.tang === "Trang") { // dạng gọn: trang đích chưa mở gom câu về trang cha đang mở
+            c.tuKhoa = [c.tuKhoa, d.tuKhoa].filter(Boolean).join("\n"); c.longtail = [c.longtail, d.longtail].filter(Boolean).join("\n"); c.title ||= d.title;
+          } else if (c) { if (d.longtail && !c.cau.includes(d.longtail)) c.cau.push(d.longtail); c.top ||= d.top; c.hang ||= d.hang; c.lich ||= d.lich; }
           else gom.set(k, { ...d, cau: d.longtail ? [d.longtail] : [] });
         }
         const ds = [...gom.values()];
+        // BẢNG GỌN 8 CỘT (anh 03/12/2026): tệp nạp sheet "Kế hoạch" dạng một dòng một trang
+        const gon8 = ds.some((d) => d.tang === "Trang");
         const thieuTin = (d: DongTheoDoi) => !d.trang || (d.thieu ?? []).some((t) => /thiếu \d+ tin/i.test(t));
         const thuoc = (d: DongTheoDoi, l: Loc) =>
           l === "mo" ? !!d.trang && !d.daIndex && !thieuTin(d) : l === "da-index" ? d.daIndex : l === "top" ? !!d.top : l === "it-tin" ? thieuTin(d) : true;
@@ -135,15 +150,15 @@ export default function TuKhoaLoiPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="mr-auto text-base font-semibold text-cvr-ink">Kế hoạch từ khoá</h2>
               <select value={kv} onChange={(e) => setKv(e.target.value)} className="rounded-full border border-cvr-line px-3 py-1.5 text-sm">
-                <option value="">7 khu vực</option>
-                {["Đà Nẵng", "Huế", "Khánh Hòa", "Lâm Đồng", "Gia Lai", "Quảng Ngãi", "Quảng Trị"].map((t) => <option key={t} value={t}>{t}</option>)}
+                <option value="">8 tỉnh thành</option>
+                {["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Lâm Đồng", "Đắk Lắk", "Quảng Trị", "Quảng Ngãi"].map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <select value={lh} onChange={(e) => setLh(e.target.value)} className="rounded-full border border-cvr-line px-3 py-1.5 text-sm">
                 <option value="">Mọi loại hình</option>
                 {[...new Set(td.dong.filter((d) => d.trongBang).map((d) => d.loaiHinh ?? "").filter(Boolean))].map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <div className="flex rounded-full bg-cvr-surface p-1 text-sm">
-                {([["ban", "Mua bán"], ["thue", "Cho thuê"]] as const).map(([k, t]) => (
+                {([["", "Tất cả"], ["ban", "Mua bán"], ["thue", "Cho thuê"]] as const).map(([k, t]) => (
                   <button key={k} type="button" onClick={() => setMuc(k)} className={`rounded-full px-4 py-1.5 font-medium ${muc === k ? "bg-cvr-ink text-white" : "text-cvr-muted"}`}>{t}</button>
                 ))}
               </div>
@@ -160,12 +175,28 @@ export default function TuKhoaLoiPage() {
               <table className="w-full min-w-[860px] text-sm">
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
+                    {gon8 ? (<>
+                      <th className="py-2 pr-2">Tỉnh thành</th><th className="py-2 pr-2">Mục đích</th><th className="py-2 pr-2">Seed</th><th className="py-2 pr-2">Longtail</th>
+                      <th className="py-2 pr-2">Title Google</th><th className="py-2 pr-2">Trang / URL</th><th className="py-2 pr-2 text-center">Đã index</th><th className="py-2 text-center">Chưa index</th>
+                    </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
                     <th className="py-2 pr-2">Index</th><th className="py-2 pr-2">Hạng</th><th className="py-2">Cần làm</th>
+                    </>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {hien.slice(0, 400).map((d) => (
+                  {hien.slice(0, 400).map((d) => gon8 ? (
+                    <tr key={d.trang || d.title} className="border-b border-cvr-line/60 align-top">
+                      <td className="py-2 pr-2 text-cvr-body">{d.khuVuc}</td>
+                      <td className="py-2 pr-2 text-cvr-body">{d.mucTen}</td>
+                      <td className="py-2 pr-2"><DsCau s={d.tuKhoa} /></td>
+                      <td className="py-2 pr-2"><DsCau s={d.longtail ?? ""} /></td>
+                      <td className="py-2 pr-2 font-medium text-cvr-ink">{d.title || d.tieuDeWeb}</td>
+                      <td className="py-2 pr-2 text-xs">{d.trang ? <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline">https://coastalland.vn{d.trang}</a> : <span className="text-cvr-faint">chưa có trang</span>}</td>
+                      <td className="py-2 pr-2 text-center font-semibold text-emerald-700">{d.daIndex ? "x" : ""}</td>
+                      <td className="py-2 text-center font-semibold text-amber-700">{d.daIndex ? "" : "x"}</td>
+                    </tr>
+                  ) : (
                     <tr key={d.trang || d.longtail} className="border-b border-cvr-line/60 align-top">
                       <td className="py-2 pr-2 text-cvr-body">{d.khuVuc || d.tinh}</td>
                       <td className="py-2 pr-2">

@@ -12,7 +12,7 @@ import type { ThuongHieu } from "@/lib/thuongHieu";
 export type TuKhoaLoiTrang = Record<string, { loi?: string; loiCon?: string; longtail?: string; uuTien?: true }>;
 // DÒNG ĐẶC ĐIỂM (anh 13/11/2026: "một bảng kế hoạch, thống nhất Admin và web"): dòng tầng "Đặc điểm" của sheet — CHỈ để Admin theo dõi
 // (longtail · đặc điểm · trang đích · trạng thái), KHÔNG đổi chữ nào trên web (chữ trên web chỉ đi theo LÕI GỌN của dòng có x).
-export type DongKeHoach = { khuVuc: string; loaiHinh: string; loiGoc: string; loTrinh: string; tang: string; muc: "ban" | "thue"; noi: string; loi: string; longtail: string; dacDiem: string; nhom: string; google: number; soTin: number; trang: string; xin: string; chon: boolean; hang?: string };
+export type DongKeHoach = { khuVuc: string; loaiHinh: string; loiGoc: string; loTrinh: string; tang: string; muc: "ban" | "thue"; noi: string; loi: string; longtail: string; dacDiem: string; nhom: string; google: number; soTin: number; trang: string; xin: string; chon: boolean; hang?: string; title?: string };
 export type KetQuaDocBang = { trang: TuKhoaLoiTrang; doi: { trang: string; cu: string; moi: string }[]; giu: string[]; soDong: number; keHoach: DongKeHoach[] };
 
 function moZip(buf: Buffer): Map<string, Buffer> {
@@ -144,7 +144,18 @@ export function docBangTuKhoaLoi(buf: Buffer): KetQuaDocBang {
     const kh = docSheet(buf, "Kế hoạch");
     const h = kh[0] ?? [], c = (t: string) => h.findIndex((x) => (x ?? "").startsWith(t));
     const K2 = { kv: c("Khu vực"), lh: c("Loại hình"), loi: c("Lõi"), dd: c("Đặc điểm"), cau: c("Câu"), md: c("Mục đích"), mb: c("Trang Mua bán"), ct: c("Trang Cho thuê"), tin: c("Tin"), chon: c("Chọn"), hang: c("Hạng"), lich: c("Lịch") };
-    if (K2.cau >= 0 && K2.mb >= 0) {
+    // DẠNG GỌN 03/12/2026 (anh: "Tỉnh thành - Mục đích - Seed - Longtail - Title Google - Trang/URL - Index - Chưa index"):
+    // MỘT DÒNG = MỘT TRANG, Seed / Longtail nhiều dòng trong ô. Index / Chưa index Admin tự đọc từ Search Console (không ghi trong tệp).
+    const K3 = { tinh: c("Tỉnh thành"), md: c("Mục đích"), lh: c("Loại hình"), seed: c("Seed"), lt: c("Longtail"), title: c("Title"), url: c("Trang") };
+    if (K3.seed >= 0 && K3.url >= 0) {
+      gon = kh.slice(1).filter((r) => (r[K3.url] ?? "").trim()).map((r) => {
+        const v = (k: number) => (k < 0 ? "" : (r[k] ?? "").trim());
+        const md = v(K3.md);
+        return { khuVuc: v(K3.tinh), loaiHinh: v(K3.lh), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" as const : "ban" as const,
+          noi: v(K3.tinh), loi: v(K3.seed), longtail: v(K3.lt), dacDiem: "", nhom: "", google: 0, soTin: 0, title: v(K3.title),
+          trang: v(K3.url).replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "") || "/", xin: "", chon: true };
+      });
+    } else if (K2.cau >= 0 && K2.mb >= 0) {
       gon = kh.slice(1).filter((r) => (r[K2.cau] ?? "").trim()).flatMap((r) => {
         const v = (k: number) => (k < 0 ? "" : (r[k] ?? "").trim());
         const dd = v(K2.dd);

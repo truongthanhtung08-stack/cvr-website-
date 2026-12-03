@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { docBangTuKhoaLoi, docThuongHieu, type DongKeHoach } from "@/lib/tuKhoaLoiDoc";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
-import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX } from "@/lib/pseo";
+import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, trangGom } from "@/lib/pseo";
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
 
 // ============================================================================
@@ -36,7 +36,7 @@ async function chiAdmin() {
 // + DÒNG ĐẶC ĐIỂM của bảng (13/11/2026): longtail → trang đích. Trang đã có trên web → số tin, đủ chuẩn, index lấy từ web (một luật
 // với sitemap); chưa có trang → số tin trong bảng, trạng thái "Cần mở trang" / "Chưa đủ tin" như cột "Xin index" của bảng.
 type DongTD = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean;
-  loTrinh?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; ghiChu?: string; chon?: boolean; hang?: string; top?: boolean; lich?: string; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string } & TrangThaiIndex;
+  loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; ghiChu?: string; chon?: boolean; hang?: string; top?: boolean; lich?: string; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string } & TrangThaiIndex;
 // ĐANG TOP (anh 21/11/2026): cột "Hạng Google" của file ghi "#2 /mua-ban/da-nang · #9 /cho-thue/…" → trang này hạng ≤ 10
 const dangTop = (hang: string | undefined, duong: string) =>
   [...(hang ?? "").matchAll(/#(\d+)\s*(\/[^\s·]*)?/g)].some((m) => Number(m[1]) <= 10 && (!m[2] || m[2] === duong));
@@ -79,12 +79,14 @@ async function theoDoi(admin: NonNullable<ReturnType<typeof createAdminClient>>,
   const coTrongFile = new Set<string>();
   let i = 0;
   for (const k of keHoach) {
-    const duong = k.trang.replace(/\s*\(chưa có\)$/, "").trim();
+    const dich = k.trang.replace(/\s*\(chưa có\)$/, "").trim();
+    // dạng gọn 03/12: trang đích chưa mở (chưa có tin) → từ khoá đang nằm ở trang cha gần nhất (cùng luật web, pseo.trangGom)
+    const duong = k.tang === "Trang" && dich.startsWith("/") ? trangGom(dich, tin) : dich;
     const p = duong.startsWith("/") ? moiTrang.get(duong) : undefined;
-    const trangKhac = !p && /^\/(gia-nha-dat|du-an|bao-cao-thi-truong)\//.test(duong); // trang giá, dự án: luôn mở, không qua cổng pSEO
+    const trangKhac = !p && /^\/(gia-nha-dat|du-an|bao-cao-thi-truong|diem-tin-thi-truong|tin-tuc)(\/|$)/.test(duong); // trang giá, dự án: luôn mở, không qua cổng pSEO
     const co = !!p || trangKhac;
     if (co) coTrongFile.add(duong);
-    dong.set(`f${i++}`, { trang: co ? duong : "", muc: k.muc, tinh: k.noi, tang: k.tang, khuVuc: k.khuVuc, loaiHinh: k.loaiHinh, loiGoc: k.loiGoc, loTrinh: k.loTrinh, tuKhoa: k.loi, tieuDeWeb: p ? tieuDe(p.dk) : "", longtail: k.longtail,
+    dong.set(`f${i++}`, { trang: co ? duong : "", muc: k.muc, tinh: k.noi, tang: k.tang, khuVuc: k.khuVuc, loaiHinh: k.loaiHinh, loiGoc: k.loiGoc, loTrinh: k.loTrinh, title: dich === duong ? k.title : "", mucTen: k.tang === "Trang" ? k.loiGoc : undefined, tuKhoa: k.loi, tieuDeWeb: p ? tieuDe(p.dk) : "", longtail: k.longtail,
       hang: k.hang, top: dangTop(k.hang, duong), lich: /^\d{2}\/\d{2}$/.test(k.xin) ? k.xin : undefined, // lộ trình xin index (sheet Kế hoạch)
       dacDiem: k.dacDiem, nhom: k.nhom, google: k.google, soTin: p ? p.n : k.soTin, duChuan: p ? p.index : trangKhac, trongBang: true, coTrang: co, chon: !!k.chon,
       ...(co ? trangThaiIndex(duong, so, gSet) : { daIndex: false, xin: null }) });
@@ -129,7 +131,16 @@ export async function POST(req: Request) {
   // Không có sheet Thương hiệu trong tệp → giữ bản thương hiệu đã nạp lần trước (không xoá mất)
   const { data: cu } = await admin.from("site_content").select("data").eq("key", "tu_khoa_loi").limit(1);
   const thuongHieu = th.thuongHieu ?? (cu?.[0]?.data as { thuongHieu?: unknown } | undefined)?.thuongHieu ?? null;
-  const data = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(), thuongHieu };
+  // TỪ KHOÁ THEO TRANG (03/12/2026): sheet "Kế hoạch" dạng gọn (một dòng một trang) → khối "Tìm kiếm phổ biến" của chính trang đó trên web.
+  // Tệp dạng cũ (không có dòng "Trang") → giữ bản đã nạp lần trước.
+  const cuData = (cu?.[0]?.data ?? {}) as { tuKhoaTrang?: unknown };
+  const dongTrang = kq.keHoach.filter((k) => k.tang === "Trang" && k.trang.startsWith("/"));
+  const tuKhoaTrang = dongTrang.length ? Object.fromEntries(dongTrang.map((k) => {
+    const seed = k.loi.split("\n").map((x) => x.trim()).filter(Boolean), lt = k.longtail.split("\n").map((x) => x.trim()).filter(Boolean);
+    const ds = [...new Map([...seed, ...lt].map((x) => [x.toLowerCase(), x])).values()];
+    return [k.trang, { loi: seed[0] ? seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1) : undefined, ds }];
+  })) : cuData.tuKhoaTrang ?? null;
+  const data = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(), thuongHieu, tuKhoaTrang };
   const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
   if (error) return loi(`Không lưu được: ${error.message}`, 500);
   // Tiêu đề, H1, mô tả trang lõi + trang con đổi theo → làm mới trang đọc nội dung Admin + trang danh sách
