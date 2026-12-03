@@ -400,12 +400,12 @@ function docMotDong(header: string[], cells: string[], soDong: number): ParsedRo
   // ĐỊA CHỈ CHI TIẾT BẮT BUỘC (anh 27/11/2026: "trỏ đến địa chỉ chi tiết, không phải chỉ trỏ đến phường xã") — số nhà + tên đường,
   // hoặc tên đường / khu / dự án / thôn khi tin gốc không ghi số. Trống → trang tin + bản đồ chỉ còn mức phường.
   // TIN CÓ DỰ ÁN → GHI DỰ ÁN NGAY (anh 27/11/2026: "lọc tin có dự án là lọc ngay dự án ghi vào"): tiêu đề / địa chỉ / mô tả nhắc
-  // khu đô thị, dự án, chung cư có tên mà ten_du_an trống → lỗi đỏ; dự án chưa có hồ sơ thì Cowork lọc hồ sơ vào sheet "Dự án" cùng tệp.
+  // khu đô thị, dự án, chung cư có tên mà ten_du_an trống → báo vàng, KHÔNG chặn (anh 03/12/2026: "đủ tin nạp lên ngay, không liên quan đến dự án"). Có dự án thì ghi + hồ sơ ở sheet "Dự án" cùng tệp, nạp một lần.
   {
     const chu = `${lay(COT.tieuDe)} | ${lay(COT.diaChi)} | ${lay(COT.moTa)}`;
     // Tên riêng phải VIẾT HOA chữ đầu ("KĐT Ân Phú", "chung cư HAGL") — "khu dân cư an ninh" là câu tả, không phải dự án
-    const m = chu.match(/(?:[Kk]hu đô thị|KĐT|[Kk]đt|[Kk]hu dân cư|KDC|[Dd]ự án|[Cc]hung cư|[Tt]ổ hợp|[Kk]hu nghỉ dưỡng|[Rr]esort)\s+(?:[A-ZĐÀ-Ỹ0-9][^\s,.;|()]*)(?:\s+[A-ZĐÀ-Ỹ0-9][^\s,.;|()]*)*/u);
-    if (m && !lay(COT.tenDuAn).trim()) loi.push(`Tin nhắc "${m[0].trim()}" mà thiếu ten_du_an — ghi tên dự án; chưa có hồ sơ thì lọc hồ sơ vào sheet "Dự án"`);
+    const m = chu.match(/(?:[Kk]hu đô thị|KĐT|[Kk]đt|[Kk]hu dân cư|KDC|[Dd]ự án|[Cc]hung cư|[Tt]ổ hợp|[Kk]hu nghỉ dưỡng|[Rr]esort)\s+(?:[\p{Lu}0-9][^\s,.;|()]*)(?:\s+[\p{Lu}0-9][^\s,.;|()]*)*/u); // \p{Lu}: À-Ỹ cũ gồm cả chữ thường "đ" → "khu dân cư đông đúc" bị bắt nhầm
+    if (m && !lay(COT.tenDuAn).trim()) canhBao.push(`Tin nhắc "${m[0].trim()}" — có dự án thì ghi ten_du_an`); // chỉ báo vàng, không chặn nạp (anh 03/12/2026)
   }
   if (!lay(COT.diaChi).trim()) loi.push("Thiếu dia_chi — ghi số nhà + tên đường (không có số thì tên đường / khu / dự án / thôn) đúng tin gốc");
 
