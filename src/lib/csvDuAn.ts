@@ -63,7 +63,7 @@ const slug = (s: string) =>
 //   Nguồn và các cột khác thiếu vẫn nạp, bổ sung sau. Dự án mới thiếu là chặn; hồ sơ đã có chỉ chặn khi cả tệp lẫn web đều trống (napDuAn.ts).
 // anhLink / anhTen = cột `anh`: link https dùng thẳng · tên tệp khớp với ảnh chọn kèm (cùng thư mục) → tải lên kho ảnh của web.
 export type DongDuAn = {
-  dong: number; loi: string[]; thieu: (keyof TruongBatBuoc)[]; payload: Record<string, unknown> | null; ten: string; slug: string;
+  dong: number; loi: string[]; canhBao: string[]; thieu: (keyof TruongBatBuoc)[]; payload: Record<string, unknown> | null; ten: string; slug: string;
   anhLink: string[]; anhTen: string[];
 };
 
@@ -116,17 +116,19 @@ export function docDuAnTuBang(rows: string[][]): DongDuAn[] {
   return rows.slice(1).map((r, i) => {
     const v = (c: Cot) => (idx(c) >= 0 ? (r[idx(c)] ?? "").trim() : "");
     const loi: string[] = [];
+    // anh 03/12/2026: "bất cứ thứ gì tao đã nhập là cấm chặn" — mọi lỗi dòng chỉ báo vàng, vẫn nạp
+    const canhBao: string[] = [];
     const ten = v("ten_du_an");
     // D42 (anh 31/10/2026): thiếu trường bắt buộc là CHẶN — thay luật 30/10 "thiếu vẫn nạp, web ghi Đang cập nhật".
     // Không để máy tự gán trạng thái hay bất cứ trường nào.
     const thieu = (Object.keys(TEN_TRUONG) as (keyof TruongBatBuoc)[]).filter((k) => !CO_TRONG_TEP[k](v));
-    if (v("tinh")) { const l = loiDiaDanh(v("tinh"), v("phuong_xa") || undefined); if (l) loi.push(l); }
+    if (v("tinh")) { const l = loiDiaDanh(v("tinh"), v("phuong_xa") || undefined); if (l) canhBao.push(l); }
     const trangThai = v("trang_thai");
-    if (trangThai && !TRANG_THAI_HOP_LE.includes(trangThai)) loi.push(`trạng thái "${trangThai}" không hợp lệ`);
-    if (v("toa_do") && !parseLatLng(v("toa_do"))) loi.push(`toạ độ "${v("toa_do")}" không đọc được`);
+    if (trangThai && !TRANG_THAI_HOP_LE.includes(trangThai)) canhBao.push(`trạng thái "${trangThai}" không hợp lệ`);
+    if (v("toa_do") && !parseLatLng(v("toa_do"))) canhBao.push(`toạ độ "${v("toa_do")}" không đọc được`);
     if (ten) {
       const truoc = dongCuaSlug.get(slug(ten));
-      if (truoc) loi.push(`trùng dự án ở dòng ${truoc}`); else dongCuaSlug.set(slug(ten), i + 2);
+      if (truoc) canhBao.push(`trùng dự án ở dòng ${truoc} — ghi theo dòng đó`); else dongCuaSlug.set(slug(ten), i + 2);
     }
     // quy_mo: một giá trị → dòng "Quy mô"; tệp cũ ghi "Nhãn: giá trị; …" → mỗi cặp một dòng như trước
     const quyMoGoc = v("quy_mo");
@@ -151,7 +153,7 @@ export function docDuAnTuBang(rows: string[][]): DongDuAn[] {
     const anh = anhGhi.filter((x) => /^https?:\/\//i.test(x));
     const anhTen = anhGhi.filter((x) => !/^https?:\/\//i.test(x));
     const giaTu = v("gia_tu");
-    const payload = loi.length || !ten
+    const payload = !ten
       ? null
       : {
           slug: slug(ten),
@@ -160,7 +162,7 @@ export function docDuAnTuBang(rows: string[][]): DongDuAn[] {
           // ghi cách nhau bằng dấu chấm phẩy → lưu "Đất nền, Nhà phố, Shophouse"; trang lọc theo loại hình
           // khớp từng loại (projectsInCategory so "chứa"), nên dự án hiện ở mọi loại hình nó có.
           type: v("loai_hinh").split(/[;|]/).map((x) => x.trim()).filter(Boolean).join(", ") || null,
-          status_text: trangThai, // cột không nhận null — chưa có trạng thái thì chuỗi trống, web ghi "Đang cập nhật"
+          status_text: TRANG_THAI_HOP_LE.includes(trangThai) ? trangThai : "", // cột không nhận null — chưa có trạng thái thì chuỗi trống, web ghi "Đang cập nhật"
           developer: v("chu_dau_tu") ? chuDauTuChuan(v("chu_dau_tu")) : null,
           province: v("tinh"),
           ward: v("phuong_xa") || null,
@@ -183,6 +185,6 @@ export function docDuAnTuBang(rows: string[][]): DongDuAn[] {
           },
           status: "pending",
         };
-    return { dong: i + 2, loi, thieu, payload, ten, slug: slug(ten), anhLink: anh, anhTen };
+    return { dong: i + 2, loi, canhBao, thieu, payload, ten, slug: slug(ten), anhLink: anh, anhTen };
   });
 }

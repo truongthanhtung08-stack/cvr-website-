@@ -772,10 +772,12 @@ function docMotDong(header: string[], cells: string[], soDong: number): ParsedRo
   for (const x of loiTinSeo(payload as TinKiem).filter((x) => x.ma !== "anh"))
     if (!loi.some((l) => l.startsWith(x.ten.slice(0, 12)))) canhBao.push(`Chuẩn SEO: ${x.ten}`);
 
+  // anh 03/12/2026: "cảnh báo là cảnh báo, tao nạp là nạp được hết" · "bất cứ thứ gì tao đã nhập là cấm chặn" — mọi lỗi dòng
+  // chỉ báo vàng; tin vẫn nạp vào Tin chờ duyệt, anh xem / sửa ở đó.
   return {
     dong: soDong,
-    loi,
-    canhBao,
+    loi: [],
+    canhBao: [...loi.map((x) => `Lỗi: ${x}`), ...canhBao],
     payload,
     maAnh,
     tomTat: {

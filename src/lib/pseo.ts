@@ -2,7 +2,7 @@ import nhomTuKhoa from "@/data/nhom-tu-khoa.json";
 import type { Listing } from "@/lib/data";
 import { findCategory, nhomPseo, rentCategories, saleCategories, type Category } from "@/lib/categories";
 import { khuVucList, slugKhuVuc, timKhuVuc, tieuDeKhuVuc, type KhuVuc } from "@/lib/khuVuc";
-import { normalizeVi, DAC_DIEM as TRUONG_DAC_DIEM, type Filters } from "@/lib/filters";
+import { normalizeVi, cungDuAn, DAC_DIEM as TRUONG_DAC_DIEM, type Filters } from "@/lib/filters";
 import { choCuCua, newProvinceOf, oldNamesOf, phuongMoiCuaQuan } from "@/lib/locations";
 import { daCoDiaDanh, khiCoDiaDanh } from "@/lib/diaDanhNguon";
 import { tenPhuongChuan } from "@/lib/tenPhuongChuan";
@@ -250,6 +250,9 @@ export type DieuKien = {
   thanhPho?: ThanhPho;
   giaRe?: boolean;
   dacDiem?: DacDiem;
+  // TRỤC DỰ ÁN (anh 03/12/2026: "đất nền <dự án> là ra tin của dự án đó; dự án không có tin thì ra tin tương tự của trang cha — trang
+  // mua bán đất nền"; "dự án nào có tin thì tự động nhảy lên"): /<mục>/<loại>/<tỉnh>/<slug dự án>. Trang chỉ có khi dự án có tin.
+  duAn?: { slug: string; ten: string };
 };
 
 // Danh mục menu + nhóm "Nhà" chỉ dùng cho trang pSEO
@@ -285,6 +288,7 @@ export function khop(l: Listing, dk: DieuKien): boolean {
   if (dk.giaDuoi && !(l.priceVnd != null && l.priceVnd > 0 && l.priceVnd <= dk.giaDuoi.max)) return false;
   if (dk.giaRe && !laGiaRe(l)) return false;
   if (dk.dacDiem && !dk.dacDiem.khop(l)) return false;
+  if (dk.duAn && !cungDuAn(l.projectSlug || l.projectName, dk.duAn.slug)) return false;
   return true;
 }
 
@@ -313,6 +317,7 @@ export function duongDan(dk: DieuKien): string {
   const g = goc(dk.muc);
   if (dk.cat) {
     if (dk.thanhPho) return `${g}/${dk.cat.slug}/${dk.tinh.slug}/${dk.thanhPho.slug}`;
+    if (dk.duAn) return `${g}/${dk.cat.slug}/${dk.tinh.slug}/${dk.duAn.slug}`;
     const duoi = dk.phuong
       ? slugKhuVuc(dk.phuong)
       : dk.giaDuoi?.slug ?? dk.phapLy?.slug ?? (dk.phongNgu ? phongNguSlug(dk.phongNgu) : dk.giaRe ? GIA_RE_SLUG : dk.dacDiem?.slug ?? "");
@@ -336,6 +341,7 @@ export function tieuDe(dk: DieuKien): string {
   const noi = dk.thanhPho ? (giuSoCu(duongDan(dk)) ? `${dk.thanhPho.name}, ${dk.tinh.name}` : dk.thanhPho.name) : dk.phuong ? `${dk.phuong}, ${dk.tinh.name}` : dk.tinh.name;
   if (dk.duong) return `Bán nhà đất đường ${dk.duong}, ${dk.tinh.name}`;
   if (dk.huong) return dk.cat ? `${tuKhoa(dk.cat, dk)} hướng ${dk.huong} ${noi}` : `Bán nhà đất hướng ${dk.huong} ${noi}`;
+  if (dk.cat && dk.duAn) return `${tuKhoa(dk.cat, dk)} ${dk.duAn.ten}`;
   if (dk.cat) {
     return [
       tuKhoa(dk.cat, dk),
@@ -424,7 +430,7 @@ export function duongDanPhanCap(dk: DieuKien): Crumb[] {
     c.push({ name: dk.giaDuoi ? viHoa(dk.giaDuoi.nhan) : dacDiemNhan, href: duongDan(dk) });
     return c;
   }
-  const cuoi = dk.thanhPho?.name ?? dk.phuong ?? (dk.duong ? `Đường ${dk.duong}` : dk.huong ? `Hướng ${dk.huong}` : dk.giaDuoi ? viHoa(dk.giaDuoi.nhan)
+  const cuoi = dk.duAn?.ten ?? dk.thanhPho?.name ?? dk.phuong ?? (dk.duong ? `Đường ${dk.duong}` : dk.huong ? `Hướng ${dk.huong}` : dk.giaDuoi ? viHoa(dk.giaDuoi.nhan)
     : dk.phapLy ? viHoa(dk.phapLy.nhan) : dk.phongNgu ? viHoa(phongNguNhan(dk.phongNgu)) : dk.kiet ? "Nhà kiệt, hẻm" : dacDiemNhan);
   if (cuoi) c.push({ name: cuoi, href: duongDan(dk) });
   return c;
@@ -436,13 +442,19 @@ export function cha(dk: DieuKien): DieuKien | null {
   const { muc, tinh, cat } = dk;
   if (dk.duong || dk.kiet) return { muc, tinh };
   if (dk.huong) return cat ? { muc, tinh, cat } : { muc, tinh };
-  if (cat && (dk.phuong || dk.thanhPho || dk.giaDuoi || dk.phapLy || dk.phongNgu || dk.giaRe || dk.dacDiem)) return { muc, tinh, cat };
+  if (cat && (dk.duAn || dk.phuong || dk.thanhPho || dk.giaDuoi || dk.phapLy || dk.phongNgu || dk.giaRe || dk.dacDiem)) return { muc, tinh, cat };
   if (!cat && dk.thanhPho && (dk.giaDuoi || dk.giaRe || dk.dacDiem)) return { muc, tinh, thanhPho: dk.thanhPho };
   if (dk.phuong || dk.thanhPho || dk.giaDuoi || dk.giaRe || dk.dacDiem || cat) return { muc, tinh };
   return null;
 }
 
 // ── GIẢI MÃ ĐƯỜNG DẪN → ĐIỀU KIỆN ───────────────────────────────────────────
+// Dự án của tin: slug = mã dự án tin ghi (hoặc tên dự án viết không dấu). Chỉ nhận khi có tin đúng mục, tỉnh, loại.
+const slugDuAnCuaTin = (l: Listing) => (l.projectSlug ? slugKhuVuc(l.projectSlug) : l.projectName ? slugKhuVuc(l.projectName) : "");
+function timDuAn(tin: Listing[], muc: Muc, tinh: KhuVuc, cat: Category, slug: string): { slug: string; ten: string } | null {
+  const l = tin.find((x) => slugDuAnCuaTin(x) === slug && mucCuaTin(x) === muc && cungTen(tinhCuaTin(x), tinh.name) && cat.types.includes(x.type));
+  return l ? { slug, ten: l.projectName || slug } : null;
+}
 // `tin` = tin còn hạn + hết hạn: tên phường/đường lấy từ chính dữ liệu, không có thì null (→ 404).
 function timPhuong(tin: Listing[], tinh: KhuVuc, slug: string): string | null {
   for (const l of tin) {
@@ -474,7 +486,9 @@ export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: List
     const tp = timThanhPho(tinh, s);
     if (tp) return { muc, tinh, cat, thanhPho: tp };
     const phuong = timPhuong(tin, tinh, s);
-    return phuong ? { muc, tinh, cat, phuong } : null;
+    if (phuong) return { muc, tinh, cat, phuong };
+    const da = timDuAn(tin, muc, tinh, cat, s);
+    return da ? { muc, tinh, cat, duAn: da } : null;
   }
   const tinh = timKhuVuc(loai);
   if (tinh && rest.length === 2) {
@@ -660,6 +674,18 @@ export function tatCaTrang(tinConHan: Listing[]): Map<string, TrangPseo> {
   // ⑨ TRANG ĐÍCH CỦA TỪ KHOÁ (anh 03/12/2026: "chưa có tin thì gom vào trang tổng, có tin tự động đưa lên dù chỉ 1 tin"): trang có từ khoá
   // nạp từ Admin (sheet "Kế hoạch") mà web đã có từ 1 tin → mở cho Google. CHỈ THÊM. Từ khoá của trang chưa mở hiện ở trang cha (trangGom).
   for (const [path] of tatCaTuKhoaTrang()) { const p = m.get(path); if (p && p.n >= 1) p.index = true; }
+  // ⑩ TRANG DỰ ÁN (anh 03/12/2026): dự án có tin → trang /<mục>/<loại hẹp nhất>/<tỉnh>/<dự án> tự mở. CHỈ THÊM.
+  for (const l of tinConHan) {
+    const slug = slugDuAnCuaTin(l);
+    if (!slug || l.banSao) continue;
+    const muc = mucCuaTin(l), tinh = khuVucList.find((k) => cungTen(tinhCuaTin(l), k.name));
+    const cat = tinh && danhMuc(muc).filter((c) => c.types.includes(l.type)).sort((a, b) => a.types.length - b.types.length)[0];
+    if (!tinh || !cat) continue;
+    const dk: DieuKien = { muc, tinh, cat, duAn: { slug, ten: l.projectName || slug } };
+    const path = duongDan(dk), p = m.get(path);
+    if (p) { if (!p.ids.has(l.id)) { p.n++; p.ids.add(l.id); } }
+    else m.set(path, { dk, path, n: 1, moiNhat: 0, index: true, ids: new Set([l.id]) });
+  }
   nhoTrang = { khoa, kq: m };
   return m;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 // ADMIN → TỪ KHOÁ LÕI (anh 09/11/2026): chỉnh HE-THONG-TU-KHOA.xlsx (sheet "Từ khoá lõi", cột "Lên web" = x) → lưu → tải lên đây
 // → web tự đổi tiêu đề, H1, mô tả trang lõi + trang con, không cần Push. Luật đọc + luật an toàn: src/lib/tuKhoaLoiDoc.ts.
@@ -119,8 +119,10 @@ export default function TuKhoaLoiPage() {
         const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
         const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.longtail ?? ""} ${d.trang}`).includes(bo(tim))));
         const gom = new Map<string, DongTheoDoi & { cau: string[] }>();
+        const dangTrang = goc.some((d) => d.tang === "Trang");
         for (const d of goc) {
-          const k = d.trang || `chua|${d.longtail}`;
+          // dạng gọn: chia nhóm Tỉnh → Loại hình theo đúng thứ tự tệp (anh 03/12/2026: "phân theo danh mục loại hình, giống Excel")
+          const k = dangTrang ? `${d.khuVuc}|${d.loaiHinh}|${d.trang}` : d.trang || `chua|${d.longtail}`;
           const c = gom.get(k);
           if (c && d.tang === "Trang") { // dạng gọn: trang đích chưa mở gom câu về trang cha đang mở
             c.tuKhoa = [c.tuKhoa, d.tuKhoa].filter(Boolean).join("\n"); c.longtail = [c.longtail, d.longtail].filter(Boolean).join("\n"); c.title ||= d.title;
@@ -185,8 +187,12 @@ export default function TuKhoaLoiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {hien.slice(0, 400).map((d) => gon8 ? (
-                    <tr key={d.trang || d.title} className="border-b border-cvr-line/60 align-top">
+                  {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
+                    <Fragment key={`${d.khuVuc}|${d.loaiHinh}|${d.trang}`}>
+                    {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
+                      <tr className="bg-cvr-surface"><td colSpan={8} className="px-2 py-2 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                    )}
+                    <tr className="border-b border-cvr-line/60 align-top">
                       <td className="py-2 pr-2 text-cvr-body">{d.khuVuc}</td>
                       <td className="py-2 pr-2 text-cvr-body">{d.mucTen}</td>
                       <td className="py-2 pr-2"><DsCau s={d.tuKhoa} /></td>
@@ -196,6 +202,7 @@ export default function TuKhoaLoiPage() {
                       <td className="py-2 pr-2 text-center font-semibold text-emerald-700">{d.daIndex ? "x" : ""}</td>
                       <td className="py-2 text-center font-semibold text-amber-700">{d.daIndex ? "" : "x"}</td>
                     </tr>
+                    </Fragment>
                   ) : (
                     <tr key={d.trang || d.longtail} className="border-b border-cvr-line/60 align-top">
                       <td className="py-2 pr-2 text-cvr-body">{d.khuVuc || d.tinh}</td>

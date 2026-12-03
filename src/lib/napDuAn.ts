@@ -18,7 +18,8 @@ type MucQuyMo = { label: string; value: string };
 export type KeHoachDuAn = {
   d: DongDuAn;
   loai: "moi" | "capNhat" | "khongDoi" | "chan";
-  chan: string[];                        // lý do không nạp (báo đỏ)
+  chan: string[];                        // lý do không nạp (báo đỏ) — chỉ còn: dòng không có tên
+  canhBao: string[];                     // thiếu trường / ảnh / sai tỉnh… — báo vàng, VẪN NẠP (anh 03/12/2026)
   doi: { o: string; moi: string }[];     // hồ sơ đã có: ô sẽ được điền
   giuWeb: string[];                      // hồ sơ đã có: ô tệp ghi khác web — giữ bản trên web
   canAnh: boolean;                       // sẽ ghi ảnh (dự án mới, hoặc hồ sơ đã có chưa có ảnh)
@@ -62,21 +63,23 @@ export async function lapKeHoach(
 
   return dong.map((d): KeHoachDuAn => {
     const anh = coAnh(d);
+    // 03/12/2026 (anh: "bất cứ thứ gì tao đã nhập là cấm chặn") — thay D42 31/10: thiếu trường / thiếu ảnh chỉ báo vàng
     const chan = [...d.loi];
-    if (anh.thieu.length) chan.push(`chưa chọn tệp ảnh: ${anh.thieu.join(", ")}`);
+    const canhBao = [...d.canhBao];
+    if (anh.thieu.length) canhBao.push(`chưa chọn tệp ảnh: ${anh.thieu.join(", ")}`);
     const cu = d.payload ? daCo.get(d.slug) : undefined;
 
     if (!cu) {
-      chan.push(...d.thieu.map((t) => `thiếu ${TEN_TRUONG[t]}`));
-      if (!anh.co) chan.push("thiếu ảnh");
-      return { d, loai: chan.length || !d.payload ? "chan" : "moi", chan, doi: [], giuWeb: [], canAnh: anh.co };
+      canhBao.push(...d.thieu.map((t) => `thiếu ${TEN_TRUONG[t]}`));
+      if (!anh.co) canhBao.push("thiếu ảnh");
+      return { d, loai: chan.length || !d.payload ? "chan" : "moi", chan, canhBao, doi: [], giuWeb: [], canAnh: anh.co };
     }
 
     // Hồ sơ đã có: trường bắt buộc chỉ chặn khi cả tệp lẫn web đều trống
-    chan.push(...d.thieu.filter((t) => !TREN_WEB[t](cu)).map((t) => `thiếu ${TEN_TRUONG[t]}`));
+    canhBao.push(...d.thieu.filter((t) => !TREN_WEB[t](cu)).map((t) => `thiếu ${TEN_TRUONG[t]}`));
     const webCoAnh = coGiaTri(cu.images);
-    if (!anh.co && !webCoAnh) chan.push("thiếu ảnh");
-    if (chan.length) return { d, loai: "chan", chan, doi: [], giuWeb: [], canAnh: false };
+    if (!anh.co && !webCoAnh) canhBao.push("thiếu ảnh");
+    if (chan.length) return { d, loai: "chan", chan, canhBao, doi: [], giuWeb: [], canAnh: false };
 
     const p = d.payload!;
     const patch: Dong = {};
@@ -112,7 +115,7 @@ export async function lapKeHoach(
     if (canAnh) {
       if (!ctCu.dangThe) patch.details = { ...ctCu, ...((patch.details as Dong | undefined) ?? {}), dangThe: true };
     } else if (anh.co) giuWeb.push("ảnh");
-    return { d, loai: doi.length ? "capNhat" : "khongDoi", chan, doi, giuWeb, canAnh, id: cu.id as string, patch };
+    return { d, loai: doi.length ? "capNhat" : "khongDoi", chan, canhBao, doi, giuWeb, canAnh, id: cu.id as string, patch };
   });
 }
 
@@ -123,8 +126,11 @@ export async function thucHienNap(
   layAnh: (k: KeHoachDuAn) => Promise<{ urls: string[]; loi?: string }>,
 ): Promise<{ moi: string[]; capNhat: string[]; loi: string[] }> {
   const kq = { moi: [] as string[], capNhat: [] as string[], loi: [] as string[] };
+  const daGhi = new Set<string>();
   for (const k of keHoach) {
     if (k.loai !== "moi" && k.loai !== "capNhat") continue;
+    if (k.loai === "moi" && daGhi.has(k.d.slug)) continue; // dòng trùng trong tệp — đã ghi ở dòng trước
+    daGhi.add(k.d.slug);
     let urls: string[] = [];
     if (k.canAnh) {
       const a = await layAnh(k);

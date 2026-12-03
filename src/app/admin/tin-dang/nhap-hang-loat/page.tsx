@@ -33,10 +33,10 @@ async function ganHoSoDuAn(ds: ParsedRow[], sheetDuAn: DongDuAn[]): Promise<Pars
     const ma = coDuAn(r);
     if (!ma) return r;
     const ct = r.payload.details as { project: string; projectName?: string };
-    if (error) return { ...r, loi: [...r.loi, `không đọc được danh sách hồ sơ dự án: ${error.message}`] };
+    if (error) return { ...r, canhBao: [...r.canhBao, `không đọc được danh sách hồ sơ dự án: ${error.message}`] };
     const k = khopHoSoDuAn(ct.projectName || ma, ma, r.payload.province as string | null, hoSo);
     if ("chuaCo" in k) return r;
-    if ("loi" in k) return { ...r, loi: [...r.loi, k.loi] };
+    if ("loi" in k) return { ...r, canhBao: [...r.canhBao, k.loi] };
     return { ...r, payload: { ...r.payload, details: { ...ct, project: k.hoSo.slug, projectName: k.hoSo.name } } };
   });
 }
@@ -93,7 +93,7 @@ export default function NhapHangLoatPage() {
   // CHỈ BÁO KHI KHÔNG HỢP LỆ (chủ dự án 25/10/2026): ngoài dòng lỗi đỏ, chỉ giữ hai loại là lỗi thật mà vẫn cho
   // đăng — lỗi chuẩn SEO theo luật chung kiemTinSeo (mục 5b) và mục đích Bán/Cho thuê ngược tiêu đề.
   // Không báo: ghi chú Cowork, ô người bán không ghi, tên tiện ích lạ, mô tả một đoạn…
-  const laLoiThat = (c: string) => c.startsWith("Chuẩn SEO:") || c.startsWith("muc_dich ghi");
+  const laLoiThat = (c: string) => c.startsWith("Lỗi:") || c.startsWith("Chuẩn SEO:") || c.startsWith("muc_dich ghi");
 
   // CHỌN LẠI CÙNG MỘT THƯ MỤC LẦN THỨ HAI: mỗi lần tải lên kho sinh một địa chỉ
   // khác nhau nên cùng một tấm ảnh sẽ nằm hai lần trong danh sách → tin nhận ảnh
@@ -201,7 +201,7 @@ export default function NhapHangLoatPage() {
     })
     .filter((r) => r.canhBao.length);
   const chuaAnh = dungLuat.filter((r) => soAnhThat(r) === 0);
-  const hopLe = dungLuat.filter((r) => soAnhThat(r) > 0);
+  const hopLe = dungLuat; // anh 03/12/2026: đã nhập là cấm chặn — tin chưa ảnh vẫn đăng (vào Tin chờ duyệt), chỉ báo vàng
   // ẢNH GHI Ở CỘT "anh" MÀ CHƯA TẢI LÊN ĐƯỢC (mạng rớt giữa chừng…) → KHÔNG cho đăng, kẻo tin lên thiếu ảnh
   // mà không ai hay (24/10/2026: hue02-2410 lên thiếu ảnh 02). Tải lại ảnh đó rồi mới đăng.
   const anhChuaTai = hopLe.flatMap((r) => anhCuaTin(r).thieu.map((t) => `${r.maAnh || r.tomTat.tieuDe}: ${t}`));
@@ -648,18 +648,18 @@ export default function NhapHangLoatPage() {
               Đọc được <strong className="text-cvr-ink">{rows.length}</strong> dòng ·{" "}
               <span className="text-green-700">{hopLe.length} tin hợp lệ</span>
               {chuaAnh.length > 0 && (
-                <span className="text-amber-700"> · {chuaAnh.length} tin chưa có ảnh — chưa đăng, bỏ ảnh vào thư mục rồi tải lại file là tự lên</span>
+                <span className="text-amber-700"> · {chuaAnh.length} tin chưa có ảnh</span>
               )}
               {cbao.length > 0 && <span className="text-amber-700"> · {cbao.length} dòng chưa đạt chuẩn SEO</span>}
               {sai.length > 0 && <span className="text-red-700"> · {sai.length} dòng lỗi (sẽ bỏ qua)</span>}
               {anhChuaTai.length > 0 && (
-                <span className="block font-medium text-red-700">{anhChuaTai.length} ảnh chưa tải lên được — chọn lại thư mục ảnh rồi mới đăng: {anhChuaTai.join(" · ")}</span>
+                <span className="block font-medium text-amber-700">{anhChuaTai.length} ảnh chưa tải lên được: {anhChuaTai.join(" · ")}</span>
               )}
             </span>
             <button
               type="button"
               onClick={dangTat}
-              disabled={dangGui || hopLe.length === 0 || anhChuaTai.length > 0}
+              disabled={dangGui || hopLe.length === 0}
               className="ml-auto rounded-lg bg-cvr-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cvr-ink/90 disabled:opacity-50"
             >
               {dangGui ? "Đang đăng…" : `Đăng ${hopLe.length} tin`}

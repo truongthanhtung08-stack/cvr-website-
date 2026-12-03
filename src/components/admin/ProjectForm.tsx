@@ -212,10 +212,7 @@ export default function ProjectForm({
       return setError(asDraft ? "Nhập tên dự án để lưu nháp." : "Chưa nhập tên dự án.");
     const finalSlug = slugify(slug.trim() || name);
     if (!finalSlug) return setError("Slug (đường dẫn) không hợp lệ.");
-    if (!asDraft) {
-      if (!province.trim()) return setError("Chưa chọn Tỉnh/Thành của dự án.");
-      if (!type.trim()) return setError("Chưa nhập loại hình dự án.");
-    }
+    // anh 03/12/2026: đã nhập là cấm chặn — chỉ cần tên; tỉnh / loại hình bổ sung sau
 
     // Khách hàng KHÔNG tự đăng công khai được: bấm "Gửi duyệt" → chờ quản trị viên.
     const newStatus: ContentStatus = asDraft

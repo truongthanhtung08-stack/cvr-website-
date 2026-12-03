@@ -162,6 +162,7 @@ export default function NapDuAnPage() {
                       {k.doi.map((x) => `${x.o}: ${x.moi}`).join(" · ")}
                     </p>
                   )}
+                  {k.canhBao.length > 0 && k.loai !== "chan" && <p className="text-amber-600">{k.canhBao.join(" · ")}</p>}
                   {k.giuWeb.length > 0 && k.loai !== "chan" && (
                     <p className="text-cvr-muted">Tệp ghi khác, giữ bản trên web: {k.giuWeb.join(", ")}</p>
                   )}
