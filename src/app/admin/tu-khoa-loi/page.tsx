@@ -178,7 +178,7 @@ export default function TuKhoaLoiPage() {
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
                     {gon8 ? (<>
-                      <th className="py-2 pr-2">Tỉnh thành</th><th className="py-2 pr-2">Mục đích</th><th className="py-2 pr-2">Seed</th><th className="py-2 pr-2">Longtail</th>
+                      <th className="py-2 pr-2">Tỉnh thành</th><th className="py-2 pr-2">Mục đích</th><th className="py-2 pr-2">Loại hình</th><th className="py-2 pr-2">Seed</th><th className="py-2 pr-2">Longtail</th>
                       <th className="py-2 pr-2">Title Google</th><th className="py-2 pr-2">Trang / URL</th><th className="py-2 pr-2 text-center">Đã index</th><th className="py-2 text-center">Chưa index</th>
                     </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
@@ -190,11 +190,12 @@ export default function TuKhoaLoiPage() {
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={`${d.khuVuc}|${d.loaiHinh}|${d.trang}`}>
                     {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={8} className="px-2 py-2 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                      <tr className="bg-cvr-surface"><td colSpan={9} className="px-2 py-2 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       <td className="py-2 pr-2 text-cvr-body">{d.khuVuc}</td>
                       <td className="py-2 pr-2 text-cvr-body">{d.mucTen}</td>
+                      <td className="py-2 pr-2 text-cvr-body">{d.loaiHinh}</td>
                       <td className="py-2 pr-2"><DsCau s={d.tuKhoa} /></td>
                       <td className="py-2 pr-2"><DsCau s={d.longtail ?? ""} /></td>
                       <td className="py-2 pr-2 font-medium text-cvr-ink">{d.title || d.tieuDeWeb}</td>
