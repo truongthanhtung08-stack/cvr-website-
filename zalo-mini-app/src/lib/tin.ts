@@ -102,7 +102,8 @@ export function layNhieuTin(ids: string[]) {
 export function anh(url: string | undefined): string {
   if (!url) return `${WEB}/images/segments/canho1.jpg`;
   const m = url.match(/\/storage\/v1\/object\/public\/(.+)$/);
-  if (m) return `${WEB}/anh/${m[1]}`;
+  // Video đi thẳng Cloudflare — qua /anh/ Vercel lưu đệm một đoạn video → video đen (03/12/2026, xem src/lib/asset.ts web).
+  if (m) return /\.(mp4|m4v|mov|qt|webm|ogg|ogv|3gp|3g2|mkv|avi|wmv|flv|mpe?g|mts|m2ts|ts|hevc|h264|h265)(\?|#|$)/i.test(m[1]) ? `https://anh.coastalland.vn/${m[1]}` : `${WEB}/anh/${m[1]}`;
   return url.startsWith("/") ? `${WEB}${url}` : url;
 }
 

@@ -1,8 +1,11 @@
 // Tiện ích media dùng chung: phân biệt ẢNH và VIDEO, và dựng URL nhúng cho
 // YouTube/Vimeo. Video = link YouTube/Vimeo, hoặc tệp .mp4/.webm/.mov… (đã tải lên).
 
+// MỘT luật đuôi tệp video cho cả web (asset.ts dùng chung) — mọi đuôi điện thoại / máy quay hay ra.
+export const DUOI_VIDEO = /\.(mp4|m4v|mov|qt|webm|ogg|ogv|3gp|3g2|mkv|avi|wmv|flv|mpe?g|mts|m2ts|ts|hevc|h264|h265)(\?|#|$)/i;
+
 export function isVideoUrl(url: string): boolean {
-  return /youtube\.com|youtu\.be|vimeo\.com/i.test(url) || /\.(mp4|webm|mov|ogg|m4v)(\?|$)/i.test(url);
+  return /youtube\.com|youtu\.be|vimeo\.com/i.test(url) || DUOI_VIDEO.test(url);
 }
 
 // Link YouTube/Vimeo → URL nhúng iframe. Tệp video trực tiếp → null (dùng thẻ <video>).

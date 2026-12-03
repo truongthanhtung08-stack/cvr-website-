@@ -1,6 +1,8 @@
 // Thêm tiền tố đường dẫn cho ảnh tĩnh (cần cho GitHub Pages có basePath).
 // Khi build cho Pages: NEXT_PUBLIC_BASE_PATH = "/cvr-website-".
 // Local/Vercel/Cloudflare: rỗng -> không đổi gì.
+import { DUOI_VIDEO } from "./media";
+
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 // Ảnh trong kho Supabase → ĐỔI SANG ĐỊA CHỈ CỦA CHÍNH MÌNH (/anh/...).
@@ -11,8 +13,14 @@ const KHO_SUPABASE = /^https?:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\
 
 // Ảnh tải lên Supabase Storage là URL tuyệt đối (http/https) hoặc data: — giữ nguyên,
 // KHÔNG thêm basePath (chỉ ảnh tĩnh nội bộ /images/... mới cần tiền tố).
+// VIDEO đi THẲNG Cloudflare (anh.coastalland.vn), không qua /anh/ của Vercel (03/12/2026): vercel.json lưu đệm /anh/*
+// 1 năm kể cả câu trả lời 206 (một ĐOẠN video) → mọi lượt xin sau nhận đúng đoạn đó → video đen, không hình
+// (tin 0db5baf7). Cloudflare trả từng đoạn đúng; Vercel cũng khỏi gánh băng thông video.
 export const asset = (path: string) => {
-  if (KHO_SUPABASE.test(path)) return `${BASE}/anh/${path.replace(KHO_SUPABASE, "")}`;
+  if (KHO_SUPABASE.test(path)) {
+    const khoa = path.replace(KHO_SUPABASE, "");
+    return DUOI_VIDEO.test(khoa) ? `https://anh.coastalland.vn/${khoa}` : `${BASE}/anh/${khoa}`;
+  }
   return /^(https?:|data:|\/\/)/.test(path) ? path : `${BASE}${path}`;
 };
 
