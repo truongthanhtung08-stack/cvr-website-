@@ -4,7 +4,7 @@ import { goiKetQua } from "@/lib/ketQuaDau";
 import { emptyFilters, type Filters, type SortKey } from "@/lib/filters";
 import { soTheoLoai } from "@/lib/thuHepTin";
 import { cauSeoTheoMuc } from "@/lib/goiYTrangChu";
-import { locDanhSach, diemTuTin, MOI_TRANG_PC, PER_PAGE } from "@/lib/locDanhSach";
+import { locDanhSach, diemTuTin, TIN_MOI_TRANG, PER_PAGE } from "@/lib/locDanhSach";
 
 // ============================================================================
 // LỌC DANH SÁCH Ở MÁY CHỦ — chỉ gửi trang đang xem (#1b kế hoạch SEO, 17/10/2026)
@@ -61,7 +61,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ muc: st
   // Chỉ đúng các tin được chỉ định (tin thuộc dự án, tin tương tự) → tin hết hạn cũng chỉ trong danh sách đó; trước 31/10/2026 chèn tin
   // hết hạn của CẢ WEB vào cuối nên 15 tin của dự án ra 4 trang
   const hetHanLoc = yc.chiId ? hetHan.filter((l) => yc.chiId!.includes(l.id)) : hetHan;
-  const kq = locDanhSach(tin, hetHanLoc, mucDoc, boLoc, yc.sapXep ?? "moi", yc.trang ?? 1, yc.moiTrang === MOI_TRANG_PC ? MOI_TRANG_PC : PER_PAGE, tatCa, !caHai);
+  const kq = locDanhSach(tin, hetHanLoc, mucDoc, boLoc, yc.sapXep ?? "moi", yc.trang ?? 1, yc.moiTrang === TIN_MOI_TRANG ? TIN_MOI_TRANG : PER_PAGE /* web gửi 20 (03/12/2026); Mini App không gửi → 10 như cũ */, tatCa, !caHai);
 
   return NextResponse.json({
     // Cùng một cách gói với trang 1 máy chủ dựng sẵn (lib/ketQuaDau): tinhHieu — tỉnh máy hiểu từ câu gõ, để ghi đúng dòng

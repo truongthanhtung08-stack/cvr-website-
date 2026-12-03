@@ -34,7 +34,8 @@ import {
 import { coTruongKhacLoai, demLoaiTu } from "@/lib/thuHepTin";
 import { suaChinhTa } from "@/lib/smartSearch";
 import { khoaThe } from "@/lib/nhanDoiHienThi";
-import { locDanhSach, soTinMoiTrang, PER_PAGE, type KetQuaLoc } from "@/lib/locDanhSach";
+import { locDanhSach, TIN_MOI_TRANG, type KetQuaLoc } from "@/lib/locDanhSach";
+import { useXemThemTrang, HIEN_TRUOC } from "@/lib/useXemThemTrang";
 import type { DiemBanDo } from "@/components/MapViewGoogle";
 import type { TinGoiY } from "@/lib/searchHints";
 import LuuTimKiem from "./LuuTimKiem";
@@ -199,7 +200,8 @@ export default function ListingBrowser({
   // Back trình duyệt trả đúng ?trang=3, mà gửi link cho nhau cũng ra đúng trang.
   const [page, setPage] = useState(() => trangDau ?? trangTu(params));
   // PC 20 tin · điện thoại 10 tin mỗi trang (22/10/2026) — đọc lúc mở trang, cùng lúc đọc địa chỉ (lần gọi lọc đầu đã mang số này)
-  const [moiTrang, setMoiTrang] = useState(PER_PAGE);
+  // 03/12/2026 (anh): 20 tin/trang cả điện thoại lẫn máy tính — hiện 10 trước, "Xem thêm" ra đủ 20 (useXemThemTrang)
+  const moiTrang = TIN_MOI_TRANG;
   // Địa chỉ có ?q, ?trang, ?sapxep… → áp ngay khi trang mở (máy chủ đã dựng sẵn bản không tham số)
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -211,7 +213,6 @@ export default function ListingBrowser({
       setSort(sapXepTu(sp));
       setPage(trangTu(sp));
     }
-    setMoiTrang(soTinMoiTrang());
     setDaDocDiaChi(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ đọc địa chỉ một lần lúc mở trang
   }, []);
@@ -347,6 +348,9 @@ export default function ListingBrowser({
   const cumDam = useMemo(() => cumTuDam(filters.keyword), [filters.keyword, coDiaDanh]); // eslint-disable-line react-hooks/exhaustive-deps -- coDiaDanh: đọc lại khi địa danh về
   const totalPages = kq?.soTrang ?? 1;
   const current = kq?.trangHienTai ?? 1;
+  const { moHet, mo: moXemThem } = useXemThemTrang(`${khoaKetQua}|${sort}|${current}`);
+  const conAn = !moHet && pageItems.length > HIEN_TRUOC; // còn tin 11–20 đang ẩn
+  const anTu = (i: number) => (conAn && i >= HIEN_TRUOC ? " hidden" : "");
   const provinces = kq?.khuVuc ?? [];
   const coTuKhoa = filters.keyword.trim().length > 0;
   // KHÔNG CHÈN DÒNG "Bất động sản tương tự" GIỮA DANH SÁCH (anh 07/11/2026: có kết quả thì không ghi tương tự) — danh sách xếp liền theo độ
@@ -597,7 +601,7 @@ export default function ListingBrowser({
               <div className="reveal is-visible cards-stagger -mx-4 grid grid-cols-1 gap-2.5 bg-[#e5e5ea] sm:hidden">
                 {pageItems.flatMap((item, i) => [(
                   // Thẻ theo cấp (chuẩn 09/10/2026, docs/THE-TIN-THEO-CAP.md); tin hết hạn CÙNG thẻ, nhãn "Tin hết hạn" (anh 26/11/2026)
-                  <TheTinMobile key={khoaThe(item)} item={item} terms={cumDam} uuTien={i === 0} />
+                  <div key={khoaThe(item)} className={anTu(i).trim() || undefined}><TheTinMobile item={item} terms={cumDam} uuTien={i === 0} /></div>
                 )])}
               </div>
               {/* DESKTOP (≥ 640px): MỖI TIN MỘT HÀNG, nội dung đúng thẻ điện thoại theo cấp, khung ảnh theo cấp (TheTinMobile pc, chủ dự án
@@ -606,17 +610,29 @@ export default function ListingBrowser({
                   cách nhau 20px — cùng kiểu các khối lọc bên phải */}
               <div className="reveal is-visible cards-stagger hidden sm:flex sm:flex-col sm:gap-5">
                 {pageItems.flatMap((item, i) => [(
-                  <div key={khoaThe(item)} className="overflow-hidden rounded-xl bg-white shadow-lux"><TheTinMobile item={item} terms={cumDam} pc uuTien={i === 0} /></div>
+                  <div key={khoaThe(item)} className={`overflow-hidden rounded-xl bg-white shadow-lux${anTu(i)}`}><TheTinMobile item={item} terms={cumDam} pc uuTien={i === 0} /></div>
                 )])}
               </div>
 
-              <PhanTrang
-                hienTai={current}
-                tong={totalPages}
-                doiTrang={goPage}
-                taoLink={linkTrang}
-                className="mt-10"
-              />
+              {/* 10 tin đầu → "Xem thêm" ra đủ 20 tin của trang → rồi mới tới phân trang (anh 03/12/2026). Phân trang vẫn nằm
+                  trong HTML (ẩn) để Google theo link sang trang 2, 3… */}
+              {conAn && (
+                <div className="mt-8 flex justify-center">
+                  <button type="button" onClick={moXemThem} className="btn-xemthem">
+                    Xem thêm
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                  </button>
+                </div>
+              )}
+              <div className={conAn ? "hidden" : undefined}>
+                <PhanTrang
+                  hienTai={current}
+                  tong={totalPages}
+                  doiTrang={goPage}
+                  taoLink={linkTrang}
+                  className="mt-10"
+                />
+              </div>
             </>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-cvr-line py-20 text-center">

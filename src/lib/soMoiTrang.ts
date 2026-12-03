@@ -6,6 +6,10 @@
 // Trang 1 máy chủ dựng sẵn PER_PAGE cho mọi máy (Google đọc bản điện thoại); PC đổi sang 15 ngay khi trang mở.
 // ============================================================================
 export const PER_PAGE = 10;
+// DANH SÁCH TIN Mua bán · Cho thuê (anh 03/12/2026): mọi trang — Mua bán, Cho thuê, "Xem thêm" trang chủ, trang lọc, trang
+// Google (pSEO), kết quả tìm, tin tương tự — 20 tin/trang cả điện thoại lẫn máy tính; hiện 10 trước, "Xem thêm" ra đủ 20
+// (src/lib/useXemThemTrang.ts). Dự án, Tin tức, tài khoản giữ PER_PAGE / MOI_TRANG_PC như cũ.
+export const TIN_MOI_TRANG = 20;
 // 12/11/2026 (anh "PC 10 tin là ít"): PC 20 · mốc máy tính 900px — máy laptop phóng to 125–150% (rộng ~1000px) vẫn là máy tính
 export const MOI_TRANG_PC = 20;
 

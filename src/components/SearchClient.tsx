@@ -20,7 +20,8 @@ import { smartFilter, smartSearch, suaChinhTa } from "@/lib/smartSearch";
 import CauSuaGoogle from "@/components/CauSuaGoogle";
 import { nhanDoiHienThi, khoaThe } from "@/lib/nhanDoiHienThi";
 import { locDanhSach } from "@/lib/locDanhSach";
-import { useSoMoiTrang } from "@/lib/useSoMoiTrang";
+import { TIN_MOI_TRANG } from "@/lib/soMoiTrang";
+import { useXemThemTrang, HIEN_TRUOC } from "@/lib/useXemThemTrang";
 
 
 // Trang kết quả tìm kiếm chung (đích của ô tìm kiếm ở Hero + nút "Xem thêm" trang chủ).
@@ -50,7 +51,7 @@ export default function SearchClient({
   const [filters, setFilters] = useState<Filters>(() => filtersFromParams(params));
   const [sort] = useState<SortKey>("moi"); // không còn ô xếp (07/11/2026): có câu tìm thì xếp theo mức độ khớp
   const [page, setPage] = useState(1);
-  const moiTrang = useSoMoiTrang(); // PC 20 · điện thoại 10 — quy định chung mọi danh sách (22/10/2026)
+  const moiTrang = TIN_MOI_TRANG; // 20 tin/trang, hiện 10 trước + "Xem thêm" (anh 03/12/2026)
   // Đổi bộ lọc / sắp xếp → luôn quay về trang 1
   const changeFilters = (f: Filters) => { setFilters(f); setPage(1); };
   // Bấm sang trang khác → hiện NGAY từ tin đầu tiên của trang đó
@@ -104,6 +105,8 @@ export default function SearchClient({
   const totalPages = Math.max(1, Math.ceil(results.length / moiTrang));
   const current = Math.min(page, totalPages);
   const pageItems = results.slice((current - 1) * moiTrang, current * moiTrang);
+  const { moHet, mo: moXemThem } = useXemThemTrang(`${JSON.stringify(locThat)}|${sort}|${current}`);
+  const conAn = !moHet && pageItems.length > HIEN_TRUOC;
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-0 pb-footer sm:px-6 sm:pt-0 lg:px-8">
@@ -141,12 +144,20 @@ export default function SearchClient({
           
 
           <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {pageItems.map((item) => (
-              <PropertyCard key={khoaThe(item)} item={item} terms={hitById.get(item.id)?.matched ?? []} />
+            {pageItems.map((item, i) => (
+              <div key={khoaThe(item)} className={conAn && i >= HIEN_TRUOC ? "hidden" : undefined}><PropertyCard item={item} terms={hitById.get(item.id)?.matched ?? []} /></div>
             ))}
           </div>
 
-          <PhanTrang hienTai={current} tong={totalPages} doiTrang={goPage} className="mt-10" />
+          {conAn && (
+            <div className="mt-8 flex justify-center">
+              <button type="button" onClick={moXemThem} className="btn-xemthem">
+                Xem thêm
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+              </button>
+            </div>
+          )}
+          <div className={conAn ? "hidden" : undefined}><PhanTrang hienTai={current} tong={totalPages} doiTrang={goPage} className="mt-10" /></div>
         </>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-cvr-line py-20 text-center">

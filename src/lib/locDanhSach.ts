@@ -17,8 +17,8 @@ import { tierRank } from "@/lib/packages";
 
 // Số tin mỗi trang: PC 20 · điện thoại 10 — MỘT quy định chung ở lib/soMoiTrang (PC gửi moiTrang 15 trong chính lần gọi lọc
 // lúc mở trang; máy chủ chỉ nhận 10 hoặc 15).
-import { PER_PAGE, MOI_TRANG_PC, soTinMoiTrang } from "@/lib/soMoiTrang";
-export { PER_PAGE, MOI_TRANG_PC, soTinMoiTrang };
+import { PER_PAGE, MOI_TRANG_PC, TIN_MOI_TRANG, soTinMoiTrang } from "@/lib/soMoiTrang";
+export { PER_PAGE, MOI_TRANG_PC, TIN_MOI_TRANG, soTinMoiTrang };
 const TOI_DA_GOI_Y = 12; // số tin gợi ý tối đa khi ít tin khớp đủ // 10 tin/trang (chủ dự án chốt 10/9/2026)
 
 export type KetQuaLoc = {
@@ -113,7 +113,7 @@ export function locDanhSach(
   filters: Filters,
   sort: SortKey,
   page: number,
-  moiTrang = PER_PAGE,
+  moiTrang = TIN_MOI_TRANG,
   /** tin cả hai mục — tra nơi của dự án khách gõ tên (mục này không có tin của dự án) */
   tinCaHaiMuc: Listing[] = items,
   /** false = không lọc theo mục: danh sách "Xem thêm" trang chủ gồm CẢ Mua bán lẫn Cho thuê, xếp chung theo cấp VIP (chủ dự án 03/11/2026) */
