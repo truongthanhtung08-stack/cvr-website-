@@ -196,14 +196,14 @@ export default function TuKhoaLoiPage() {
                 {gon8 && (
                   <colgroup>
                     <col className="w-[70px]" /><col className="w-[60px]" /><col className="w-[84px]" /><col />
-                    <col className="w-[170px]" /><col className="w-[150px]" /><col className="w-[104px]" /><col className="w-[50px]" /><col className="w-[46px]" />
+                    <col className="w-[170px]" /><col className="w-[150px]" /><col className="w-[104px]" /><col className="w-[60px]" /><col className="w-[56px]" />
                   </colgroup>
                 )}
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
                     {gon8 ? (<>
                       <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed · Longtail</th>
-                      <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5">Trạng thái index</th><th className="px-2 py-2.5">Ngày</th><th className="px-2 py-2.5">Hạng</th>
+                      <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5">Trạng thái index</th><th className="whitespace-nowrap px-2 py-2.5">Ngày</th><th className="whitespace-nowrap px-2 py-2.5">Hạng</th>
                     </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
                     <th className="py-2 pr-2">Index</th><th className="py-2 pr-2">Hạng</th><th className="py-2">Cần làm</th>
@@ -235,7 +235,7 @@ export default function TuKhoaLoiPage() {
                           className={`w-full rounded border border-cvr-line bg-white px-1 py-1 text-xs font-semibold ${d.daIndex ? "text-emerald-700" : d.xin ? "text-amber-700" : "text-cvr-muted"}`}>
                           <option value="">Chưa xin</option><option value="da-xin">Đã xin</option><option value="da-co">Đã index</option>
                         </select>)}</td>
-                      <td className="px-2 py-3 text-xs tabular-nums text-cvr-body">{d.daIndex ? (d.ngayIndex ? ngayVn(d.ngayIndex) : "") : d.xin ? ngayVn(d.xin) : ""}</td>
+                      <td className="whitespace-nowrap px-2 py-3 text-xs tabular-nums text-cvr-body">{d.daIndex ? (d.ngayIndex ? ngayVn(d.ngayIndex) : "") : d.xin ? ngayVn(d.xin) : ""}</td>
                       <td className="px-2 py-3 text-xs">{d.hang ? <span className={d.top ? "font-semibold text-emerald-700" : "text-cvr-body"}>{d.hang}</span> : <span className="text-cvr-faint">—</span>}</td>
                     </tr>
                     </Fragment>
