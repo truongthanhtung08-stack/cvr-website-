@@ -33,6 +33,7 @@ import { giaTriThat } from "@/lib/truongDuAn";
 import TabTimKiemPhoBien from "@/components/TabTimKiemPhoBien";
 import { demTinTheoKhuVuc, khuVucList, moTaKhuVuc, slugKhuVuc, tieuDeKhuVuc, timKhuVuc } from "@/lib/khuVuc";
 import { catMoTa, tieuDeGoogle } from "@/lib/thang";
+import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
 
 // Đường dẫn /du-an/<slug> phục vụ HAI loại trang:
 //   · slug là DANH MỤC loại hình (can-ho-chung-cu, khu-do-thi-moi…) → trang danh sách
@@ -75,6 +76,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (kv) {
     const projects = await getProjects().catch(() => []);
     const soDuAn = demTinTheoKhuVuc(projects, kv.name);
+    await napTuKhoaLoi(); // Title Google của Admin → Từ khoá lõi (anh 04/12/2026: Title = H1 = tệp)
     const title = tieuDeKhuVuc("duan", kv.name);
     const description = moTaKhuVuc("duan", kv.name, soDuAn);
     return {
@@ -191,7 +193,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <Breadcrumb items={[{ name: "Dự án", href: "/du-an" }, { name: kv.name, href: `/du-an/${kv.slug}` }]} />
           <div className="mx-auto max-w-7xl px-4 pb-footer sm:px-6 lg:px-8">
             <h1 className="mb-1 mt-3 text-2xl font-semibold tracking-tight text-cvr-ink sm:text-3xl">
-              Dự án bất động sản tại {kv.name}
+              {tieuDeKhuVuc("duan", kv.name)}
             </h1>
             <p className="mb-4 text-sm text-cvr-muted">
               {moTaKhuVuc("duan", kv.name, trongTinh.length)}

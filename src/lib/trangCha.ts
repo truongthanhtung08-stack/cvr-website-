@@ -3,6 +3,7 @@ import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
 import { trangChaChuaCoTin, khop, duongDan, danhDauGiaRe, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
+import { cayLoaiHinh } from "@/lib/categories";
 
 // Chỉ dùng ở máy chủ (route pSEO): bảng phường/xã 34 tỉnh nặng, không đưa vào mã trình duyệt.
 // Tên phường/xã THẬT của tỉnh (danh mục hành chính mới) hoặc dự án THẬT (hồ sơ Admin) → URL đúng cấu trúc, chỉ là chưa có tin.
@@ -29,5 +30,11 @@ export async function trangChaNeuRong(dk: DieuKien): Promise<string | null> {
   if ([...con, ...het].some((l) => khop(l, dk))) return null;
   const p = duong.split("/").filter(Boolean);
   if (p.length <= 2) return null;
-  return p.length === 3 && dk.cat ? `/${p[0]}/${p[2]}` : `/${p.slice(0, -1).join("/")}`;
+  if (p.length === 3 && dk.cat) {
+    // Loại hình chưa có tin → về trang LOẠI HÌNH CHA cùng tỉnh (anh 04/12/2026: "về trang cha là đúng loại hình cha"; cây cayLoaiHinh,
+    // vd Condotel → BĐS nghỉ dưỡng, Shophouse → Nhà); loại cha cũng chưa có tin thì trang đó tự về trang tỉnh.
+    const cha = cayLoaiHinh(dk.muc).find((n) => n.con.some((c) => c.slug === dk.cat!.slug))?.cha;
+    return cha && cha.slug !== dk.cat.slug ? `/${p[0]}/${cha.slug}/${p[2]}` : `/${p[0]}/${p[2]}`;
+  }
+  return `/${p.slice(0, -1).join("/")}`;
 }

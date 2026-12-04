@@ -51,7 +51,7 @@ export function tieuDeKhuVuc(muc: "ban" | "thue" | "duan", ten: string): string 
   // Tiêu đề theo chữ người gõ (chủ dự án chốt 16/10/2026): "Bán nhà đất Đà Nẵng tháng 10/2026"
   // Chữ lõi tầng tỉnh theo bảng từ khoá (Admin → Từ khoá lõi; trang đang top không có trong bảng nạp — tuKhoaLoiDoc.ts loại)
   // Title Google của tệp từ khoá = tiêu đề trang (anh 04/12/2026); trang đang top không mang (route Admin bỏ khi nạp)
-  const tf = muc === "duan" ? undefined : titleTep(`/${muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
+  const tf = titleTep(`/${muc === "duan" ? "du-an" : muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
   if (tf) return tf;
   const loi = muc === "duan" ? undefined : loiCuaTrang(`/${muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
   if (muc === "thue") return `${loi ?? "Cho thuê nhà đất"} ${ten} ${thangHienTai()}`;

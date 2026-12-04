@@ -40,7 +40,8 @@ export async function metadataPseo(dk: DieuKien): Promise<Metadata> {
   const title = titleGoogle(dk); // một chỗ dùng chung với Admin → Xin index (pseo.ts)
   const description = cauTuKhoa(path) ?? moTa(dk, tin.filter((l) => khop(l, dk)));
   return {
-    title: tieuDeGoogle(title),
+    // Title của tệp từ khoá giữ NGUYÊN VĂN (anh 04/12/2026), không cắt như title công thức; quá dài chỉ bỏ đuôi thương hiệu
+    title: titleTep(path) ? (`${title} | COASTAL LAND`.length <= 65 ? title : { absolute: title }) : tieuDeGoogle(title),
     description,
     alternates: { canonical: path },
     openGraph: { title, description, url: path, type: "website" },

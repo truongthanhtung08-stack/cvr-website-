@@ -4,6 +4,7 @@ import { duongDan, khop, tatCaTrang, tieuDe, type DieuKien } from "@/lib/pseo";
 import { giaTheoNhom, khoangGiaTin, type GiaNhom } from "@/components/HoiDapPseo";
 import type { KhuVuc } from "@/lib/khuVuc";
 import { thangHienTai } from "@/lib/thang";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
 
 // ============================================================================
 // TRANG "GIÁ NHÀ ĐẤT <TỈNH> THÁNG MM/YYYY" (kế hoạch SEO mục 5b-D3, chủ dự án duyệt 27/10/2026)
@@ -51,5 +52,5 @@ export function trangGiaNhaDat(tinh: KhuVuc, listings: Listing[]): TrangGia {
   const phan = [...ban.map((x) => `${ten(x)} ${x.khoang}`), ...thue.map((x) => `thuê ${ten(x)} ${x.khoang}`)];
   let moTa = `Giá nhà đất ${tinh.name} ${thangHienTai()}:`;
   for (const p of phan) { const thu = `${moTa}${moTa.endsWith(":") ? " " : ", "}${p}`; if ([...thu].length + 1 > 160) break; moTa = thu; }
-  return { tinh, tieuDe: `Giá nhà đất ${tinh.name} ${thangHienTai()}`, moTa: `${moTa}.`, ban, thue, index: ban.length + thue.length >= 2 };
+  return { tinh, tieuDe: titleTep(`/gia-nha-dat/${tinh.slug}`) ?? `Giá nhà đất ${tinh.name} ${thangHienTai()}`, moTa: `${moTa}.`, ban, thue, index: ban.length + thue.length >= 2 };
 }
