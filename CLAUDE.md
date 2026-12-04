@@ -56,6 +56,23 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 
 ---
 
+## ⏳ BÀN GIAO SEO 04/12/2026 (phiên 80cc6779, anh: "bàn giao")
+**Luật anh chốt 04/12 (đọc, đừng hỏi lại):** ① Title Google / H1 / tiêu đề trang = NGUYÊN VĂN cột Title tệp `Keyword Stats 2026-11-29 at 11_19_35_1.xlsx`
+(8 sheet tỉnh), mỗi URL một Title, đúng URL tệp ghi — không tự bỏ / thêm chữ ("lựa chọn cái gì", "đưa hết vào như file") · ② mọi loại hình có CẢ câu
+"X" lẫn câu "mua bán X" (một câu từ khoá) — hiện trên web (khối Tìm kiếm phổ biến) và trên Admin · ③ **CẤM Claude / mọi phiên xin index** — anh tự
+ghi trạng thái trên Admin → Từ khoá lõi (memory `chi-anh-xin-index`) · ④ hỏi đáp trang ≥ 5 câu.
+**Đã lên web (push 04/12, đã kiểm web thật):** 28113405 (bỏ mục Xin index khỏi menu Admin) · 37ebbbd9 · 9dd28411 (Admin: 1 URL 1 dòng, ô chọn
+Chưa xin / Đã xin / Đã index, cột Ngày + Hạng; hỏi đáp pSEO 5 câu, mở từ 1 tin) · 0975c9c1 (route nạp: nhiều dòng tệp cùng URL → GỘP câu, trước ghi đè
+mất câu "mua bán") · e1e7e72a + 51a9e8df (bảng Admin vừa khung). Web thật: Title = H1 theo tệp · 191/191 trang Mua bán có câu "mua bán" · bộ lọc chọn
+sẵn 316 trang. Nạp Admin lần cuối 09:15 04/12 (sheet "Kế hoạch" 7 cột của `HE-THONG-TU-KHOA.xlsx`, dựng bằng scratchpad phiên 80cc6779
+`y-tep2.cjs` → `hai-dang.cjs` → `nap-kh8b.ps1`; sao lưu `SEO\_cu\HE-THONG-TU-KHOA-truoc-tach-gia-re-04-12.xlsx`).
+**CHƯA XONG (anh: "bố trí Admin", "đưa hết câu có từ mua bán lên"):** `src/app/admin/tu-khoa-loi/page.tsx` — khoá gộp dòng đổi để mọi dạng hiển thị
+1 URL = 1 dòng (đã commit cùng lần bàn giao, CHƯA PUSH, tsc qua, chưa xem trên Chrome) · việc tiếp: trong hàm `DsCau` (~dòng 22) xếp câu bắt đầu
+"mua bán" lên đầu mỗi ô → tsc → anh nói push thì push → chụp Admin kiểm bố cục. Vercel Usage $17,82 / $20 tín dụng (còn ~10 ngày kỳ) → gom, push ÍT.
+**Còn tồn, chưa ai bảo:** trang phường không có dòng riêng trong tệp → Title mặc định mã có "Giá Rẻ T12" · 2 Title quá dài bị Google cắt · Cowork chưa
+giao mục 0S `RA\VIEC.md` (chưa có `DA-DUYET\03122026` / `04122026`).
+**Anh mắng phiên này:** không làm đúng tệp anh (tách/gộp giá rẻ, bỏ chữ "Mua Bán" khỏi Title) · hỏi lại · phải nhắc nhiều lần · bảng Admin chật.
+
 ## ⏳ BÀN GIAO SEO 21/11/2026 TỐI (phiên 161689b3, anh: "bàn giao, cút")
 **Tệp `HE-THONG-TU-KHOA.xlsx` sheet "Từ khoá lõi" — đã làm, CHƯA nạp Admin:** bỏ 12 dòng "giá đất nhà nước" · gom mỗi lõi MỘT khối (không tách
 Mua bán / Cho thuê), đặc điểm ngay dưới lõi, bỏ 56 dòng trùng → 2.547 dòng · G7 "đa" → "Đặc điểm (longtail)" · bỏ chữ mục đích (bán / cho thuê)

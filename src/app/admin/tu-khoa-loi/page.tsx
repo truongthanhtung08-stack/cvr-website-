@@ -139,8 +139,8 @@ export default function TuKhoaLoiPage() {
         const gom = new Map<string, DongTheoDoi & { cau: string[] }>();
         const dangTrang = goc.some((d) => d.tang === "Trang");
         for (const [i, d] of goc.entries()) {
-          // dạng gọn: MỖI DÒNG TỆP = MỘT DÒNG ADMIN, đúng thứ tự tệp (anh 04/12/2026: "bê nguyên file lên") — không gộp
-          const k = dangTrang ? `dong|${i}` : d.trang || `chua|${d.longtail}`;
+          // dạng gọn: MỘT URL = MỘT DÒNG ADMIN (anh 04/12/2026: "bố trí Admin") — các dòng tệp cùng URL gộp câu vào một dòng, giữ thứ tự tệp
+          const k = dangTrang ? (d.trang ? `trang|${d.trang}` : `dong|${i}`) : d.trang || `chua|${d.longtail}`;
           const c = gom.get(k);
           if (c && d.tang === "Trang") { // dạng gọn: trang đích chưa mở gom câu về trang cha đang mở
             c.tuKhoa = [c.tuKhoa, d.tuKhoa].filter(Boolean).join("\n"); c.longtail = [c.longtail, d.longtail].filter(Boolean).join("\n"); c.title ||= d.title;
