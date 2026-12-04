@@ -1,7 +1,8 @@
 import { provincesNew } from "@/lib/provincesNew";
 import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
-import { trangChaChuaCoTin, type Muc } from "@/lib/pseo";
+import { trangChaChuaCoTin, khop, duongDan, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
+import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 
 // Chỉ dùng ở máy chủ (route pSEO): bảng phường/xã 34 tỉnh nặng, không đưa vào mã trình duyệt.
 // Tên phường/xã THẬT của tỉnh (danh mục hành chính mới) hoặc dự án THẬT (hồ sơ Admin) → URL đúng cấu trúc, chỉ là chưa có tin.
@@ -15,4 +16,17 @@ async function kiemNoiHayDuAn() {
 /** Trang cha để chuyển tạm khi URL đúng cấu trúc mà chưa có tin; null = URL sai (404). */
 export async function trangChaKhiChuaCoTin(muc: Muc, loai: string, rest: string[]): Promise<string | null> {
   return trangChaChuaCoTin(muc, loai, rest, await kiemNoiHayDuAn());
+}
+
+/** Trang đúng trục (giá rẻ, đặc điểm, mức giá…) nhưng 0 tin khớp (cả tin hết hạn) → trang cha (bỏ đoạn cuối URL); trang top không chuyển.
+ *  Anh 04/12/2026: "chưa có tin thì gom vào trang cha" — trang rỗng không để khách / Google thấy. */
+export async function trangChaNeuRong(dk: DieuKien): Promise<string | null> {
+  const duong = duongDan(dk);
+  if (TRANG_TOP.has(duong)) return null;
+  const [con, het] = await Promise.all([getListings().catch(() => []), getListingsHetHan().catch(() => [])]);
+  if (!con.length && !het.length) return null; // mất kết nối CSDL: không chuyển nhầm
+  if ([...con, ...het].some((l) => khop(l, dk))) return null;
+  const p = duong.split("/").filter(Boolean);
+  if (p.length <= 2) return null;
+  return p.length === 3 && dk.cat ? `/${p[0]}/${p[2]}` : `/${p.slice(0, -1).join("/")}`;
 }

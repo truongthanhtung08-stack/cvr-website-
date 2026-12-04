@@ -111,6 +111,8 @@ export function boLocCua(dk: DieuKien): Partial<Filters> {
       ? dk.thanhPho.phuong.map((ward) => ({ province: dk.tinh.name, ward }))
       : [dk.phuong ? { province: dk.tinh.name, ward: dk.phuong } : { province: dk.tinh.name }],
     ...(dk.cat ? { types: dk.cat.types } : {}),
+    // trang dự án: trường "Dự án" chọn sẵn đúng dự án của URL (anh 04/12/2026: "mọi kết quả hiển thị bộ lọc theo đúng trường lọc")
+    ...(dk.duAn ? { project: dk.duAn.ten } : {}),
     ...(dk.giaDuoi ? { priceMax: dk.giaDuoi.max / 1e9 } : {}),
     ...(dk.phongNgu ? { beds: dk.phongNgu } : {}),
     ...(dk.huong ? { direction: dk.huong } : {}),

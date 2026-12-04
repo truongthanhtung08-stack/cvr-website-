@@ -3,7 +3,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import TrangPseo, { metadataPseo } from "@/components/TrangPseo";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { giaiMaDanhSach, trangGomVe, trangIndex } from "@/lib/pseo";
-import { trangChaKhiChuaCoTin } from "@/lib/trangCha";
+import { trangChaKhiChuaCoTin, trangChaNeuRong } from "@/lib/trangCha";
 
 // pSEO Template 1 — /mua-ban/<loại>/<tỉnh>[/<phường | mức giá | pháp lý | phòng ngủ>] và /mua-ban/<tỉnh>/<phường>
 // Luật lập chỉ mục + tiêu đề: src/lib/pseo.ts.
@@ -40,5 +40,7 @@ export default async function Page({ params }: { params: Promise<{ loai: string;
   }
   const ve = trangGomVe(dk); // giảm giá mạnh / cần bán gấp → trang giá rẻ (pseo.ts GOM_VE_GIA_RE)
   if (ve) permanentRedirect(ve);
+  const rong = await trangChaNeuRong(dk); // đúng trục mà 0 tin (cả tin hết hạn) → tạm về trang cha
+  if (rong) redirect(rong);
   return <TrangPseo dk={dk} />;
 }

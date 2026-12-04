@@ -181,7 +181,7 @@ export default function TuKhoaLoiPage() {
         // GỌN (anh 21/11/2026: "Admin rất lộn xộn — ngắn gọn, đơn giản"): MỘT DÒNG = MỘT TRANG; các câu cùng trỏ một trang
         // (Nhà đất / Bất động sản …, gần biển / ven biển) gộp chung dòng. Cột: Khu vực · Câu · Tin · Index · Hạng · Cần làm.
         const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-        const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.longtail ?? ""} ${d.trang}`).includes(bo(tim))));
+        const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.tuKhoa ?? ""} ${d.longtail ?? ""} ${d.title ?? ""} ${d.trang}`).includes(bo(tim))));
         const gom = new Map<string, DongTheoDoi & { cau: string[] }>();
         const dangTrang = goc.some((d) => d.tang === "Trang");
         for (const [i, d] of goc.entries()) {
@@ -214,7 +214,7 @@ export default function TuKhoaLoiPage() {
         return (
           <div className="rounded-2xl border border-cvr-line bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-base font-semibold text-cvr-ink">Kế hoạch từ khoá</h2>
+              <h2 className="mr-auto text-base font-semibold text-cvr-ink">Kế hoạch từ khoá <span className="text-sm font-normal text-cvr-muted">· {ds.length} trang</span></h2>
               <select value={kv} onChange={(e) => setKv(e.target.value)} className="rounded-full border border-cvr-line px-3 py-1.5 text-sm">
                 <option value="">8 tỉnh thành</option>
                 {["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Lâm Đồng", "Đắk Lắk", "Quảng Trị", "Quảng Ngãi"].map((t) => <option key={t} value={t}>{t}</option>)}
@@ -265,9 +265,11 @@ export default function TuKhoaLoiPage() {
                       <tr className="bg-cvr-surface"><td colSpan={10} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
-                      <td className="px-3 py-3 text-cvr-body">{d.khuVuc}</td>
-                      <td className="px-3 py-3 text-cvr-body">{d.mucTen}</td>
-                      <td className="px-3 py-3 text-cvr-body">{d.loaiHinh}</td>
+                      {/* Tỉnh thành · Mục đích · Loại hình sửa tại chỗ (vào bản nháp) */}
+                      <td className="px-1 py-3 text-cvr-body"><OSua v={d.khuVuc ?? ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { khuVuc: x } })).ok) doiDong(d.trang, (y) => ({ ...y, khuVuc: x })); }} /></td>
+                      <td className="px-1 py-3 text-cvr-body"><select value={d.mucTen ?? ""} onChange={async (e) => { const x = e.target.value; if ((await vaNhap({ trang: d.trang, sua: { muc: x } })).ok) doiDong(d.trang, (y) => ({ ...y, mucTen: x })); }}
+                        className="w-full rounded border border-transparent bg-transparent py-0.5 text-sm hover:border-cvr-line">{[...new Set([d.mucTen ?? "", "Mua bán", "Cho thuê", "Dự án", "Thị trường", "Tin tức"])].map((x) => <option key={x}>{x}</option>)}</select></td>
+                      <td className="px-1 py-3 text-cvr-body"><OSua v={d.loaiHinh ?? ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { loaiHinh: x } })).ok) doiDong(d.trang, (y) => ({ ...y, loaiHinh: x })); }} /></td>
                       {/* SEED và LONGTAIL hai cột riêng (anh 04/12/2026: "phải rõ ra nhóm seed, longtail"); × bớt câu, ô dưới thêm câu — vào bản nháp */}
                       <td className="px-3 py-3 leading-relaxed">{d.trang && <><DsCau s={d.tuKhoa} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, tuKhoa: (y.tuKhoa ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
                         <ThemCau trang={d.trang} nhom="seed" xong={(j) => doiDong(d.trang, (y) => ({ ...y, tuKhoa: j.loi ?? y.tuKhoa }))} /></>}</td>
@@ -275,7 +277,7 @@ export default function TuKhoaLoiPage() {
                         <ThemCau trang={d.trang} nhom="longtail" xong={(j) => doiDong(d.trang, (y) => ({ ...y, longtail: j.longtail ?? y.longtail }))} /></>}</td>
                       <td className="px-2 py-3 font-medium leading-snug text-cvr-ink"><OSua nhieuDong v={d.title || ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { title: x } })).ok) doiDong(d.trang, (y) => ({ ...y, title: x })); }} />
                         {d.tieuDeWeb && d.title && d.tieuDeWeb !== d.title && <div className="mt-1 px-1 text-[11px] font-normal text-amber-700">Web đang: {d.tieuDeWeb}</div>}</td>
-                      <td className="px-2 py-3 text-xs leading-snug [overflow-wrap:anywhere]"><OSua nhieuDong v={d.trang} cls="text-cvr-blue" luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { url: x } })).ok) doiDong(d.trang, (y) => ({ ...y, trang: x.replace(/^https?://(www.)?coastalland.vn/i, "") })); }} />
+                      <td className="px-2 py-3 text-xs leading-snug [overflow-wrap:anywhere]"><OSua nhieuDong v={d.trang} cls="text-cvr-blue" luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { url: x } })).ok) doiDong(d.trang, (y) => ({ ...y, trang: x.replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "").replace(/\/+$/, "") || "/" })); }} />
                         <div className="mt-1 flex gap-2 px-1"><a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-muted hover:underline">Mở trang</a>
                         <button type="button" className="text-cvr-faint hover:text-red-600" onClick={async () => { if (confirm(`Xoá trang ${d.trang} khỏi kế hoạch?`) && (await vaNhap({ trang: d.trang, xoa: true })).ok) doiDong(d.trang, () => null); }}>Xoá</button></div></td>
                       {/* 1 URL = 1 dòng: trạng thái index ghi theo URL, mọi câu trong dòng cùng trạng thái (anh 04/12/2026) — Chưa xin → Đã xin → Đã index */}

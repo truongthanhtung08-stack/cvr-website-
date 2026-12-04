@@ -499,6 +499,8 @@ export function boLocKhoiDau(
     if (g.beds && !f.beds) f.beds = g.beds;
     if (g.direction && !f.direction) f.direction = g.direction;
     if (g.legal && !f.legal) f.legal = g.legal;
+    // Trang pSEO dự án (04/12/2026): trường "Dự án" chọn sẵn → kết quả đúng dự án của URL
+    if (g.project && !f.project) f.project = g.project;
     // Trang pSEO đặc điểm (pseo.ts boLocCua, 26/11/2026): chỉ khi trang truyền vào — bộ lọc thường không truyền hai ô này, không đổi
     if (g.keyword && !f.keyword.trim()) f.keyword = g.keyword;
     if (g.dacDiem?.length && !f.dacDiem?.length) f.dacDiem = [...g.dacDiem];

@@ -69,6 +69,11 @@ sẵn 316 trang. Nạp Admin lần cuối 09:15 04/12 (sheet "Kế hoạch" 7 c�
 **CHƯA XONG (anh: "bố trí Admin", "đưa hết câu có từ mua bán lên"):** `src/app/admin/tu-khoa-loi/page.tsx` — khoá gộp dòng đổi để mọi dạng hiển thị
 1 URL = 1 dòng (đã commit cùng lần bàn giao, CHƯA PUSH, tsc qua, chưa xem trên Chrome) · việc tiếp: trong hàm `DsCau` (~dòng 22) xếp câu bắt đầu
 "mua bán" lên đầu mỗi ô → tsc → anh nói push thì push → chụp Admin kiểm bố cục. Vercel Usage $17,82 / $20 tín dụng (còn ~10 ngày kỳ) → gom, push ÍT.
+**04/12 tối — commit 7d10844b, CHƯA PUSH:** tệp 8 tỉnh (Desktop `CT tông thể\Final 0412_… (8 tinh - ghep du - 1 Title 1 URL).xlsx`, có cột Trạng thái index)
+đã ghi vào sheet "Kế hoạch" của `HE-THONG-TU-KHOA.xlsx` (567 dòng = 394 URL tệp + 161 URL Admin cũ giữ từ khoá, Title trùng thì bỏ; sao lưu `_cu\…truoc-nap-8-tinh-04-12.xlsx`;
+máy đọc Admin: chữ lõi 0 đổi, 0 Title trùng URL). Biển chỉ gắn thành phố biển (Quy Nhơn · Phan Thiết · Tuy Hòa · Đồng Hới · Nha Trang `/…/gan-bien`), bỏ trang ven biển cấp tỉnh
+Gia Lai / Đắk Lắk / Lâm Đồng / Quảng Trị. Web: đuôi gia-tot, ven-bien · URL đúng cấu trúc chưa có tin → 307 về trang cha. Admin → Từ khoá lõi: mọi sửa (nạp tệp, thêm/bớt Seed ·
+Longtail, sửa Title · URL, thêm/xoá trang) vào BẢN NHÁP `site_content tu_khoa_loi_nhap`, nút "Duyệt — đưa lên web" mới lên. **Việc tiếp:** anh "Push" → nạp HE-THONG-TU-KHOA.xlsx vào nháp → anh duyệt.
 **Còn tồn, chưa ai bảo:** trang phường không có dòng riêng trong tệp → Title mặc định mã có "Giá Rẻ T12" · 2 Title quá dài bị Google cắt · Cowork chưa
 giao mục 0S `RA\VIEC.md` (chưa có `DA-DUYET\03122026` / `04122026`).
 **Anh mắng phiên này:** không làm đúng tệp anh (tách/gộp giá rẻ, bỏ chữ "Mua Bán" khỏi Title) · hỏi lại · phải nhắc nhiều lần · bảng Admin chật.
