@@ -9,6 +9,21 @@ type HienTai = KetQua & { tenTep?: string; capNhat?: string };
 type DongTheoDoi = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean; daIndex: boolean; xin: string | null; ngayIndex?: string | null;
   loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string };
 type TheoDoi = { nguong: number; dong: DongTheoDoi[] };
+type Nhap = { capNhat?: string; tenTep?: string; ds: { trang: string; viec: string }[]; loiDoi: boolean };
+// Mọi sửa trên bảng ghi vào BẢN NHÁP — bấm "Duyệt — đưa lên web" mới lên web (anh 04/12/2026)
+const vaNhap = async (body: Record<string, unknown>) => {
+  const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({ message: "Không gửi được" }));
+  if (!j.ok) alert(j.message || "Không lưu được");
+  return j as { ok?: boolean; loi?: string; longtail?: string };
+};
+// Ô sửa tại chỗ: rời ô / Enter là lưu vào nháp
+function OSua({ v, luu, cls, nhieuDong }: { v: string; luu: (x: string) => void; cls?: string; nhieuDong?: boolean }) {
+  const xong = (x: string) => { if (x.trim() !== v.trim()) luu(x.trim()); };
+  const chung = "w-full rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-cvr-line focus:border-cvr-ink focus:bg-white focus:outline-none " + (cls ?? "");
+  return nhieuDong
+    ? <textarea key={v} defaultValue={v} rows={3} onBlur={(e) => xong(e.target.value)} className={chung + " resize-y"} />
+    : <input key={v} defaultValue={v} onBlur={(e) => xong(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className={chung} />;
+}
 // MỘT BẢNG = ĐÚNG FILE (13/11/2026): lọc theo trạng thái thật trên web
 // Anh 21/11/2026: "link nào đã index, link mở chưa index, top — để có kế hoạch index hằng ngày" + trang thiếu tin để giao Cowork.
 // "Mở cho Google, chưa index" = danh sách xin index hằng ngày (trang đủ chuẩn, chưa xin). "Ít / không có tin" = giao Cowork lọc tin.
@@ -57,12 +72,30 @@ export default function TuKhoaLoiPage() {
   const [xem, setXem] = useState<KetQua | null>(null);
   const [dangGui, setDangGui] = useState(false);
   const [bao, setBao] = useState<{ loi?: string; xong?: string } | null>(null);
+  const [nhap, setNhap] = useState<Nhap | null>(null);
+  const [coSua, setCoSua] = useState(false); // vừa sửa trên bảng, chưa tải lại danh sách thay đổi
+  const [themTrang, setThemTrang] = useState(false);
+  // sửa một dòng trong bảng (theo URL) ngay trên màn hình sau khi nháp lưu xong
+  const doiDong = (trang: string, f: (d: DongTheoDoi) => DongTheoDoi | null) => {
+    setCoSua(true);
+    setTd((t) => t && { ...t, dong: t.dong.flatMap((d) => (d.trang === trang && d.tang === "Trang" ? (f(d) ?? []) : [d])) });
+  };
+  const duyet = async (lenWeb: boolean) => {
+    if (lenWeb && !confirm("Đưa bản nháp lên web?")) return;
+    if (!lenWeb && !confirm("Bỏ bản nháp, bảng về như trên web?")) return;
+    setDangGui(true);
+    const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
+    setDangGui(false);
+    if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); return; }
+    setBao({ xong: lenWeb ? "Đã đưa lên web." : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
+  };
 
   const napHienTai = () =>
-    fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) { setHienTai(j.hienTai); setTd(j.theoDoi ?? null); } }).catch(() => {});
+    fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) { setHienTai(j.hienTai); setTd(j.theoDoi ?? null); setNhap(j.nhap ?? null); setCoSua(false); } }).catch(() => {});
   useEffect(() => { napHienTai(); }, []);
 
-  const gui = async (xemTruoc: boolean) => {
+  const gui = async () => {
+    const xemTruoc = false;
     if (!tep) return;
     setDangGui(true); setBao(null);
     const fd = new FormData();
@@ -71,7 +104,7 @@ export default function TuKhoaLoiPage() {
       const j = await (await fetch(`/api/admin/tu-khoa-loi${xemTruoc ? "?xemTruoc=1" : ""}`, { method: "POST", body: fd })).json();
       if (!j.ok) setBao({ loi: j.message ?? "Lỗi" });
       else if (xemTruoc) setXem(j);
-      else { setXem(null); setTep(null); setBao({ xong: `Đã nạp tệp. Tiêu đề trang theo tệp: ${j.doi.length} trang · giữ tiêu đề cũ (đang top): ${j.giu.length} trang.` }); napHienTai(); }
+      else { setXem(null); setTep(null); setBao({ xong: "Đã nạp tệp vào bản nháp — xem thay đổi rồi bấm Duyệt." }); napHienTai(); }
     } catch {
       setBao({ loi: "Không gửi được tệp" });
     }
@@ -111,16 +144,10 @@ export default function TuKhoaLoiPage() {
               onChange={(e) => { setTep(e.target.files?.[0] ?? null); setXem(null); setBao(null); e.target.value = ""; }} />
           </label>
           {tep && <span className="text-sm text-cvr-body">{tep.name}</span>}
-          {tep && !xem && (
-            <button type="button" disabled={dangGui} onClick={() => gui(true)}
+          {tep && (
+            <button type="button" disabled={dangGui} onClick={gui}
               className="rounded-lg border border-cvr-line px-4 py-2 text-sm font-medium text-cvr-body transition hover:border-cvr-ink hover:text-cvr-ink disabled:opacity-50">
-              Xem trước
-            </button>
-          )}
-          {xem && (
-            <button type="button" disabled={dangGui} onClick={() => gui(false)}
-              className="rounded-lg bg-cvr-blue px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50">
-              Đưa lên web
+              Nạp vào bản nháp
             </button>
           )}
         </div>
@@ -128,6 +155,25 @@ export default function TuKhoaLoiPage() {
         {bao?.xong && <p className="mt-3 text-sm font-medium text-emerald-700">{bao.xong}</p>}
         {xem && <div className="mt-4 border-t border-cvr-line pt-4"><Bang kq={xem} /></div>}
       </div>
+
+      {(nhap || coSua) && (
+        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="mr-auto text-sm font-semibold text-cvr-ink">
+              Bản nháp chưa lên web{nhap && !coSua ? ` · ${nhap.ds.length} thay đổi${nhap.loiDoi ? " · đổi chữ lõi trang" : ""}` : ""}
+              {nhap?.tenTep && <span className="font-normal text-cvr-muted"> · {nhap.tenTep}</span>}
+            </div>
+            {coSua && <button type="button" onClick={napHienTai} className="rounded-lg border border-cvr-line bg-white px-3 py-2 text-sm">Xem thay đổi</button>}
+            <button type="button" disabled={dangGui} onClick={() => duyet(false)} className="rounded-lg border border-cvr-line bg-white px-3 py-2 text-sm text-cvr-body disabled:opacity-50">Bỏ nháp</button>
+            <button type="button" disabled={dangGui} onClick={() => duyet(true)} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Duyệt — đưa lên web</button>
+          </div>
+          {nhap && !coSua && nhap.ds.length > 0 && (
+            <details className="mt-2 text-sm"><summary className="cursor-pointer text-cvr-muted">Xem từng thay đổi</summary>
+              <ul className="mt-2 max-h-72 space-y-0.5 overflow-y-auto">{nhap.ds.map((d, i) => <li key={i}><span className="text-cvr-muted">{d.trang}</span> · {d.viec}</li>)}</ul>
+            </details>
+          )}
+        </div>
+      )}
 
       <DanDaIndex xong={() => fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) setTd(j.theoDoi ?? null); })} />
 
@@ -190,19 +236,21 @@ export default function TuKhoaLoiPage() {
                 </button>
               ))}
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
+              {gon8 && <button type="button" onClick={() => setThemTrang((x) => !x)} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white">+ Thêm trang</button>}
             </div>
+            {themTrang && <ThemTrang xong={() => { setThemTrang(false); napHienTai(); }} />}
             <div className="mt-3 overflow-x-auto">
               <table className={`w-full text-sm ${gon8 ? "table-fixed" : "min-w-[860px]"}`}>
                 {gon8 && (
                   <colgroup>
-                    <col className="w-[70px]" /><col className="w-[60px]" /><col className="w-[84px]" /><col />
+                    <col className="w-[70px]" /><col className="w-[60px]" /><col className="w-[84px]" /><col className="w-[16%]" /><col />
                     <col className="w-[170px]" /><col className="w-[150px]" /><col className="w-[104px]" /><col className="w-[60px]" /><col className="w-[56px]" />
                   </colgroup>
                 )}
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
                     {gon8 ? (<>
-                      <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed · Longtail</th>
+                      <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed</th><th className="px-3 py-2.5">Longtail</th>
                       <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5">Trạng thái index</th><th className="whitespace-nowrap px-2 py-2.5">Ngày</th><th className="whitespace-nowrap px-2 py-2.5">Hạng</th>
                     </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
@@ -214,21 +262,22 @@ export default function TuKhoaLoiPage() {
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
                     {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={9} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                      <tr className="bg-cvr-surface"><td colSpan={10} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       <td className="px-3 py-3 text-cvr-body">{d.khuVuc}</td>
                       <td className="px-3 py-3 text-cvr-body">{d.mucTen}</td>
                       <td className="px-3 py-3 text-cvr-body">{d.loaiHinh}</td>
-                      <td className="px-3 py-3 leading-relaxed"><DsCau s={d.tuKhoa} bo={d.trang ? async (c) => {
-                        const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang: d.trang, bo: c }) })).json().catch(() => ({}));
-                        if (j.ok) setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, tuKhoa: (y.tuKhoa ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") } : y)) }));
-                      } : undefined} /><div className="mt-1.5 border-t border-cvr-line pt-1.5" /><DsCau s={d.longtail ?? ""} bo={d.trang ? async (c) => {
-                        const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang: d.trang, bo: c }) })).json().catch(() => ({}));
-                        if (j.ok) setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") } : y)) }));
-                      } : undefined} />{d.trang && <ThemCau trang={d.trang} xong={(lt) => setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: lt } : y)) }))} />}</td>
-                      <td className="px-3 py-3 font-medium leading-snug text-cvr-ink">{d.title || d.tieuDeWeb}</td>
-                      <td className="px-3 py-3 text-xs leading-snug [overflow-wrap:anywhere]">{d.trang ? <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline">{d.trang}</a> : <span className="text-cvr-faint">chưa có trang</span>}</td>
+                      {/* SEED và LONGTAIL hai cột riêng (anh 04/12/2026: "phải rõ ra nhóm seed, longtail"); × bớt câu, ô dưới thêm câu — vào bản nháp */}
+                      <td className="px-3 py-3 leading-relaxed">{d.trang && <><DsCau s={d.tuKhoa} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, tuKhoa: (y.tuKhoa ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
+                        <ThemCau trang={d.trang} nhom="seed" xong={(j) => doiDong(d.trang, (y) => ({ ...y, tuKhoa: j.loi ?? y.tuKhoa }))} /></>}</td>
+                      <td className="px-3 py-3 leading-relaxed">{d.trang && <><DsCau s={d.longtail ?? ""} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
+                        <ThemCau trang={d.trang} nhom="longtail" xong={(j) => doiDong(d.trang, (y) => ({ ...y, longtail: j.longtail ?? y.longtail }))} /></>}</td>
+                      <td className="px-2 py-3 font-medium leading-snug text-cvr-ink"><OSua nhieuDong v={d.title || ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { title: x } })).ok) doiDong(d.trang, (y) => ({ ...y, title: x })); }} />
+                        {d.tieuDeWeb && d.title && d.tieuDeWeb !== d.title && <div className="mt-1 px-1 text-[11px] font-normal text-amber-700">Web đang: {d.tieuDeWeb}</div>}</td>
+                      <td className="px-2 py-3 text-xs leading-snug [overflow-wrap:anywhere]"><OSua nhieuDong v={d.trang} cls="text-cvr-blue" luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { url: x } })).ok) doiDong(d.trang, (y) => ({ ...y, trang: x.replace(/^https?://(www.)?coastalland.vn/i, "") })); }} />
+                        <div className="mt-1 flex gap-2 px-1"><a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-muted hover:underline">Mở trang</a>
+                        <button type="button" className="text-cvr-faint hover:text-red-600" onClick={async () => { if (confirm(`Xoá trang ${d.trang} khỏi kế hoạch?`) && (await vaNhap({ trang: d.trang, xoa: true })).ok) doiDong(d.trang, () => null); }}>Xoá</button></div></td>
                       {/* 1 URL = 1 dòng: trạng thái index ghi theo URL, mọi câu trong dòng cùng trạng thái (anh 04/12/2026) — Chưa xin → Đã xin → Đã index */}
                       <td className="px-2 py-3 text-xs font-semibold">{!d.trang ? <span className="text-cvr-faint">—</span> : (
                         <select value={d.daIndex ? "da-co" : d.xin ? "da-xin" : ""} onChange={(e) => ghiIndex(d.trang, e.target.value as "" | "da-xin" | "da-co")}
@@ -274,16 +323,16 @@ export default function TuKhoaLoiPage() {
 }
 
 // Thêm câu từ khoá cho trang ngay trên Admin (anh 03/12/2026)
-function ThemCau({ trang, xong }: { trang: string; xong: (longtail: string) => void }) {
+function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtail"; xong: (j: { loi?: string; longtail?: string }) => void }) {
   const [v, setV] = useState(""); const [dang, setDang] = useState(false);
   const gui = async () => {
     if (!v.trim() || dang) return; setDang(true);
-    const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them: v }) })).json().catch(() => ({}));
-    setDang(false); if (j.ok) { xong(j.longtail); setV(""); }
+    const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them: v, nhom }) })).json().catch(() => ({}));
+    setDang(false); if (j.ok) { xong(j); setV(""); } else alert(j.message || "Không lưu được");
   };
   return (
     <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); gui(); } }}
-      placeholder="+ Thêm câu (Enter)" disabled={dang}
+      placeholder={nhom === "seed" ? "+ Thêm Seed (Enter)" : "+ Thêm Longtail (Enter)"} disabled={dang}
       className="mt-2 w-full rounded-md border border-dashed border-cvr-line px-2 py-1 text-xs placeholder:text-cvr-faint focus:border-cvr-ink focus:outline-none" />
   );
 }
@@ -306,6 +355,36 @@ function DanDaIndex({ xong }: { xong: () => void }) {
         <button type="button" onClick={gui} disabled={dang || !v.trim()} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Ghi đã index</button>
         {bao && <span className="text-sm text-emerald-700">{bao}</span>}
       </div>
+    </div>
+  );
+}
+
+// Thêm trang mới vào kế hoạch (vào bản nháp): Tỉnh thành · Mục đích · Loại hình · Seed · Longtail · Title Google · URL
+function ThemTrang({ xong }: { xong: () => void }) {
+  const [v, setV] = useState({ khuVuc: "", muc: "Mua bán", loaiHinh: "", seed: "", longtail: "", title: "", url: "" });
+  const [dang, setDang] = useState(false);
+  const o = (k: keyof typeof v, nhan: string, dai?: boolean) => (
+    <label className={`block text-xs text-cvr-muted ${dai ? "sm:col-span-2" : ""}`}>{nhan}
+      {dai ? <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={3} placeholder="Mỗi dòng một câu" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
+        : <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />}
+    </label>
+  );
+  const gui = async () => {
+    if (!v.url.trim() || !v.title.trim()) { alert("Cần Title Google và URL"); return; }
+    setDang(true); const j = await vaNhap({ themDong: v }); setDang(false);
+    if (j.ok) xong();
+  };
+  return (
+    <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-4">
+      {o("khuVuc", "Tỉnh thành")}
+      <label className="block text-xs text-cvr-muted">Mục đích
+        <select value={v.muc} onChange={(e) => setV({ ...v, muc: e.target.value })} className="mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink">
+          {["Mua bán", "Cho thuê", "Dự án", "Thị trường", "Tin tức"].map((x) => <option key={x}>{x}</option>)}
+        </select>
+      </label>
+      {o("loaiHinh", "Loại hình")}{o("url", "URL (vd /mua-ban/da-nang/gia-re)")}
+      {o("title", "Title Google", true)}{o("seed", "Seed", true)}{o("longtail", "Longtail", true)}
+      <div className="flex items-end sm:col-span-1"><button type="button" disabled={dang} onClick={gui} className="w-full rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thêm vào bản nháp</button></div>
     </div>
   );
 }

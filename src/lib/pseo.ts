@@ -176,6 +176,9 @@ export const DAC_DIEM: DacDiem[] = [
   { slug: "view-song-han", nhan: "view sông Hàn", khop: (l) => /sông hàn/.test(chuTin(l)) },
   // anh 21/11/2026: căn hộ / chung cư nhỏ gọi là "studio" (căn hộ mini, chung cư mini cùng nghĩa). Trang "mini" cũ giữ nguyên.
   { slug: "studio", nhan: "studio", khop: (l) => /căn hộ|chung cư/i.test(l.type ?? "") && /studio|căn hộ mini|chung cư mini/.test(chuTin(l)) },
+  // anh 04/12/2026 (tệp Keyword Stats 8 tỉnh, 1 Title = 1 URL): "… giá tốt", "… ven biển" có Title riêng → trang riêng; tin khớp = người đăng ghi đúng chữ.
+  { slug: "gia-tot", nhan: "giá tốt", khop: (l) => /giá tốt/.test(chuTin(l)) },
+  { slug: "ven-bien", nhan: "ven biển", khop: (l) => /ven biển|sát biển/.test(chuTin(l)) },
 ];
 const dacDiemCua = (muc: Muc, slug: string) => DAC_DIEM.find((d) => d.slug === slug && (!d.muc || d.muc === muc));
 // CÂU VỀ GIÁ GOM MỘT CHỖ (anh 26/11/2026: "giá rẻ / giảm giá mạnh … cho vào 1 chỗ"): giảm giá mạnh, cần bán gấp không mở trang riêng —
@@ -511,6 +514,26 @@ export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: List
   if (tp) return { muc, tinh, thanhPho: tp };
   const phuong = timPhuong(tin, tinh, rest[0]);
   return phuong ? { muc, tinh, phuong } : null;
+}
+
+// URL ĐÚNG CẤU TRÚC MÀ CHƯA CÓ TIN (anh 04/12/2026: "khu vực hay dự án nào chưa có tin thì đưa vào trang cha" — "có tin đúng thì tự hiện lên
+// đầu theo đúng trang"): đuôi là trục đã có (mức giá, giá rẻ, đặc điểm, pháp lý, phòng ngủ, thành phố) hoặc tên phường/xã, dự án THẬT
+// (nơi gọi kiểm bằng `laNoiHayDuAn`) → trả đường trang cha để chuyển TẠM (307); có tin là giaiMaDanhSach nhận, trang tự hiện. Còn lại → null (404).
+export function trangChaChuaCoTin(muc: Muc, loai: string, rest: string[], laNoiHayDuAn: (tinh: KhuVuc, slug: string) => boolean): string | null {
+  const g = goc(muc);
+  const laTruc = (s: string) => GIA_DUOI[muc].some((x) => x.slug === s) || s === GIA_RE_SLUG || !!dacDiemCua(muc, s)
+    || (muc === "ban" && PHAP_LY.some((p) => p.slug === s)) || [1, 2, 3, 4].some((n) => phongNguSlug(n) === s);
+  const cat = findCategory(danhMuc(muc), loai);
+  if (cat) {
+    const tinh = rest.length === 2 ? timKhuVuc(rest[0]) : null;
+    if (!tinh) return null;
+    return laTruc(rest[1]) || timThanhPho(tinh, rest[1]) || laNoiHayDuAn(tinh, rest[1]) ? `${g}/${cat.slug}/${tinh.slug}` : null;
+  }
+  const tinh = timKhuVuc(loai);
+  if (!tinh) return null;
+  if (rest.length === 1) return laTruc(rest[0]) || laNoiHayDuAn(tinh, rest[0]) ? `${g}/${tinh.slug}` : null;
+  if (rest.length === 2 && timThanhPho(tinh, rest[0]) && laTruc(rest[1])) return `${g}/${tinh.slug}/${rest[0]}`;
+  return null;
 }
 
 // /ban-nha-duong-<đường>-<tỉnh>

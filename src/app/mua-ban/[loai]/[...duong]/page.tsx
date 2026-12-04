@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import TrangPseo, { metadataPseo } from "@/components/TrangPseo";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { giaiMaDanhSach, trangGomVe, trangIndex } from "@/lib/pseo";
+import { trangChaKhiChuaCoTin } from "@/lib/trangCha";
 
 // pSEO Template 1 — /mua-ban/<loại>/<tỉnh>[/<phường | mức giá | pháp lý | phòng ngủ>] và /mua-ban/<tỉnh>/<phường>
 // Luật lập chỉ mục + tiêu đề: src/lib/pseo.ts.
@@ -31,7 +32,12 @@ export async function generateMetadata({ params }: { params: Promise<{ loai: str
 export default async function Page({ params }: { params: Promise<{ loai: string; duong: string[] }> }) {
   const { loai, duong } = await params;
   const dk = await dieuKien(loai, duong);
-  if (!dk) notFound();
+  if (!dk) {
+    // URL đúng cấu trúc (phường / dự án / đặc điểm…) mà chưa có tin → tạm về trang cha; có tin là trang tự hiện (anh 04/12/2026)
+    const cha = await trangChaKhiChuaCoTin("ban", loai, duong);
+    if (cha) redirect(cha);
+    notFound();
+  }
   const ve = trangGomVe(dk); // giảm giá mạnh / cần bán gấp → trang giá rẻ (pseo.ts GOM_VE_GIA_RE)
   if (ve) permanentRedirect(ve);
   return <TrangPseo dk={dk} />;

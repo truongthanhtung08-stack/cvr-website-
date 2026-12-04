@@ -10,10 +10,9 @@ import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinInd
 // ============================================================================
 // TỪ KHOÁ LÕI — API CHỈ DÀNH CHO ADMIN (anh 09/11/2026: "chỉnh bảng – lưu – tải lên là web tự cập nhật")
 //   GET                    → bản đang chạy trên web (site_content "tu_khoa_loi")
-//   POST multipart "tep"   → đọc HE-THONG-TU-KHOA.xlsx (sheet "Từ khoá lõi", cột "Lên web" = x) theo luật tuKhoaLoiDoc.ts
-//                            → ghi site_content → làm mới trang (thẻ "noi-dung", "listings") → trả danh sách đổi / giữ
+//   POST multipart "tep"   → đọc tệp (sheet "Kế hoạch" + "Từ khoá lõi") theo luật tuKhoaLoiDoc.ts → BẢN NHÁP (chưa lên web)
+//   POST ?duyet=1          → bản nháp lên web (site_content tu_khoa_loi), làm mới trang một lần · POST ?boNhap=1 → bỏ nháp
 //                            + sheet "Thương hiệu" (nếu có) → thuongHieu: tên, 2 câu, định nghĩa, cách gõ, kênh, hỏi đáp (12/11/2026)
-//   POST ?xemTruoc=1       → chỉ đọc tệp, trả danh sách đổi / giữ, KHÔNG ghi gì
 // ============================================================================
 export const dynamic = "force-dynamic";
 
@@ -102,18 +101,80 @@ async function theoDoi(admin: NonNullable<ReturnType<typeof createAdminClient>>,
   return { nguong: NGUONG_INDEX, dong: [...dong.values()] };
 }
 
+// BẢN NHÁP → DUYỆT → LÊN WEB (anh 04/12/2026: "lên Admin là lên web — cần nút duyệt bổ sung để lên web"): nạp tệp, thêm / bớt câu,
+// sửa Title · URL, thêm / xoá trang đều ghi vào bản nháp site_content "tu_khoa_loi_nhap" (web KHÔNG đọc khoá này). Bấm "Duyệt — đưa
+// lên web" mới chép sang "tu_khoa_loi" (web đọc trang + tuKhoaTrang) và làm mới nội dung MỘT lần.
+type BanTK = { trang?: Record<string, unknown>; doi?: unknown[]; giu?: string[]; soDong?: number; keHoach?: DongKeHoach[]; tenTep?: string; capNhat?: string;
+  thuongHieu?: unknown; tuKhoaTrang?: Record<string, { loi?: string; ds: string[]; title?: string }> | null };
+const KHOA = "tu_khoa_loi", KHOA_NHAP = "tu_khoa_loi_nhap";
+async function docBan(admin: NonNullable<ReturnType<typeof createAdminClient>>, key: string): Promise<BanTK | null> {
+  const { data } = await admin.from("site_content").select("data").eq("key", key).limit(1);
+  return (data?.[0]?.data ?? null) as BanTK | null;
+}
+const tachCau = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+// Từ khoá theo trang dựng từ dòng "Trang" của kế hoạch — một URL nhiều dòng thì GỘP câu (04/12/2026); Title Google = tiêu đề trang, trang đang top giữ tiêu đề cũ
+function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
+  const gop = new Map<string, { loi?: string; ds: Map<string, string>; title?: string }>();
+  for (const k of keHoach) {
+    if (k.tang !== "Trang" || !k.trang.startsWith("/")) continue;
+    const seed = tachCau(k.loi), lt = tachCau(k.longtail);
+    const g = gop.get(k.trang) ?? { ds: new Map<string, string>() };
+    if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
+    for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
+    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
+    gop.set(k.trang, g);
+  }
+  return Object.fromEntries([...gop].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
+}
+// So nháp với web: trang nào đổi Title / đổi câu / trang mới / trang bỏ
+function soSanh(web: BanTK | null, nhap: BanTK) {
+  const a = web?.tuKhoaTrang ?? {}, b = dungTuKhoaTrang(nhap.keHoach ?? []);
+  const ds: { trang: string; viec: string }[] = [];
+  for (const [t, x] of Object.entries(b)) {
+    const y = a[t];
+    if (!y) { ds.push({ trang: t, viec: "Trang mới" }); continue; }
+    if ((x.title ?? "") !== (y.title ?? "")) ds.push({ trang: t, viec: `Title: ${y.title ?? "(mặc định)"} → ${x.title ?? "(mặc định)"}` });
+    const ca = new Set(y.ds.map((z) => z.toLowerCase())), cb = new Set(x.ds.map((z) => z.toLowerCase()));
+    const them = x.ds.filter((z) => !ca.has(z.toLowerCase())).length, bo = y.ds.filter((z) => !cb.has(z.toLowerCase())).length;
+    if (them || bo) ds.push({ trang: t, viec: `Từ khoá +${them} / −${bo}` });
+  }
+  for (const t of Object.keys(a)) if (!b[t]) ds.push({ trang: t, viec: "Bỏ khỏi kế hoạch" });
+  const loiDoi = JSON.stringify(web?.trang ?? {}) !== JSON.stringify(nhap.trang ?? {});
+  return { ds, loiDoi };
+}
+
 export async function GET() {
   const { admin, err } = await chiAdmin();
   if (err) return err;
-  const { data } = await admin.from("site_content").select("data").eq("key", "tu_khoa_loi").limit(1);
-  const hienTai = (data?.[0]?.data ?? null) as { trang?: Record<string, unknown>; keHoach?: DongKeHoach[] } | null;
-  const { keHoach, ...gon } = hienTai ?? {};
-  return NextResponse.json({ ok: true, hienTai: hienTai ? gon : null, theoDoi: await theoDoi(admin, hienTai?.trang ?? {}, keHoach ?? []) });
+  const [web, nhap] = await Promise.all([docBan(admin, KHOA), docBan(admin, KHOA_NHAP)]);
+  const dang = nhap ?? web;
+  const { keHoach, ...gon } = web ?? {};
+  void keHoach;
+  return NextResponse.json({ ok: true, hienTai: web ? gon : null, nhap: nhap ? { capNhat: nhap.capNhat, tenTep: nhap.tenTep, ...soSanh(web, nhap) } : null,
+    theoDoi: await theoDoi(admin, dang?.trang ?? {}, dang?.keHoach ?? []) });
 }
 
 export async function POST(req: Request) {
   const { admin, err } = await chiAdmin();
   if (err) return err;
+  const q = new URL(req.url).searchParams;
+  // DUYỆT: chép bản nháp lên web, làm mới nội dung một lần
+  if (q.get("duyet")) {
+    const nhap = await docBan(admin, KHOA_NHAP);
+    if (!nhap) return loi("Không có bản nháp");
+    const web = await docBan(admin, KHOA);
+    const data = { ...nhap, thuongHieu: nhap.thuongHieu ?? web?.thuongHieu ?? null, tuKhoaTrang: dungTuKhoaTrang(nhap.keHoach ?? []), capNhat: new Date().toISOString() };
+    const { error } = await admin.from("site_content").upsert({ key: KHOA, data });
+    if (error) return loi(`Không lưu được: ${error.message}`, 500);
+    await admin.from("site_content").delete().eq("key", KHOA_NHAP);
+    revalidateTag("noi-dung", "max");
+    revalidateTag("listings", "max");
+    return NextResponse.json({ ok: true, duyet: true });
+  }
+  if (q.get("boNhap")) {
+    await admin.from("site_content").delete().eq("key", KHOA_NHAP);
+    return NextResponse.json({ ok: true });
+  }
   const form = await req.formData().catch(() => null);
   const tep = form?.get("tep");
   if (!(tep instanceof File)) return loi("Chưa chọn tệp .xlsx");
@@ -128,66 +189,76 @@ export async function POST(req: Request) {
     return loi(e instanceof Error ? e.message : "Không đọc được tệp");
   }
   if (th.loi) return loi(th.loi);
-  if (new URL(req.url).searchParams.get("xemTruoc")) return NextResponse.json({ ok: true, xemTruoc: true, ...kq, thuongHieu: th.thuongHieu });
-  // Không có sheet Thương hiệu trong tệp → giữ bản thương hiệu đã nạp lần trước (không xoá mất)
-  const { data: cu } = await admin.from("site_content").select("data").eq("key", "tu_khoa_loi").limit(1);
-  const thuongHieu = th.thuongHieu ?? (cu?.[0]?.data as { thuongHieu?: unknown } | undefined)?.thuongHieu ?? null;
-  // TỪ KHOÁ THEO TRANG (03/12/2026): sheet "Kế hoạch" dạng gọn (một dòng một trang) → khối "Tìm kiếm phổ biến" của chính trang đó trên web.
-  // Tệp dạng cũ (không có dòng "Trang") → giữ bản đã nạp lần trước.
-  const cuData = (cu?.[0]?.data ?? {}) as { tuKhoaTrang?: unknown };
-  const dongTrang = kq.keHoach.filter((k) => k.tang === "Trang" && k.trang.startsWith("/"));
-  // Một URL có NHIỀU dòng trong tệp (mỗi dòng một nhóm câu) → GỘP câu mọi dòng của URL đó (04/12/2026: trước ghi đè, chỉ còn câu dòng cuối)
-  const gopTrang = new Map<string, { loi?: string; ds: Map<string, string>; title?: string }>();
-  for (const k of dongTrang) {
-    const seed = k.loi.split("\n").map((x) => x.trim()).filter(Boolean), lt = k.longtail.split("\n").map((x) => x.trim()).filter(Boolean);
-    const g = gopTrang.get(k.trang) ?? { ds: new Map<string, string>() };
-    if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
-    for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
-    // Title Google của tệp = tiêu đề trang trên web (anh 04/12/2026); trang đang top giữ tiêu đề cũ
-    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
-    gopTrang.set(k.trang, g);
-  }
-  const tuKhoaTrang = dongTrang.length ? Object.fromEntries([...gopTrang].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }])) : cuData.tuKhoaTrang ?? null;
-  const data = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(), thuongHieu, tuKhoaTrang };
-  const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
+  // NẠP TỆP = VÀO BẢN NHÁP (chưa lên web). Tệp không có sheet Thương hiệu → giữ bản đã có.
+  const web = await docBan(admin, KHOA);
+  const data: BanTK = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(),
+    thuongHieu: th.thuongHieu ?? web?.thuongHieu ?? null };
+  const { error } = await admin.from("site_content").upsert({ key: KHOA_NHAP, data });
   if (error) return loi(`Không lưu được: ${error.message}`, 500);
-  // Tiêu đề, H1, mô tả trang lõi + trang con đổi theo → làm mới trang đọc nội dung Admin + trang danh sách
-  revalidateTag("noi-dung", "max");
-  revalidateTag("listings", "max");
-  return NextResponse.json({ ok: true, ...kq, thuongHieu });
+  return NextResponse.json({ ok: true, ...kq, nhap: true });
 }
 
-// PATCH { trang, them: string } → anh thêm câu từ khoá cho một trang ngay trong Admin (anh 03/12/2026: "chừa chỗ để tao thêm từ khoá").
-// Ghi vào dòng Kế hoạch của trang + khối từ khoá trang trên web; mỗi lần thêm làm mới nội dung một lần.
+// PATCH — sửa BẢN NHÁP ngay trên Admin (anh 04/12/2026: "để tôi chỉnh sửa thêm bớt: từ khoá, trang, title, url"). Chưa có nháp → tạo từ bản web.
+//   { trang, them, nhom }      thêm câu vào nhóm Seed hoặc Longtail (nhiều câu: xuống dòng hoặc ;)
+//   { trang, bo }              bớt một câu
+//   { trang, sua: { title?, url?, loaiHinh?, khuVuc?, muc? } }   sửa dòng (url mới: đổi đường dẫn mọi dòng của trang)
+//   { themDong: { khuVuc, muc, loaiHinh, title, url, seed, longtail } }   thêm trang mới
+//   { trang, xoa: true }       xoá trang khỏi kế hoạch
 export async function PATCH(req: Request) {
   const { admin, err } = await chiAdmin();
   if (err) return err;
-  const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; bo?: string };
-  const trang = String(b.trang ?? "").trim(); const them = String(b.them ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
-  const bo = String(b.bo ?? "").trim().toLowerCase();
-  if (!trang.startsWith("/") || (!them.length && !bo)) return loi("Thiếu trang hoặc câu");
-  const { data: cu } = await admin.from("site_content").select("data").eq("key", "tu_khoa_loi").limit(1);
-  const data = (cu?.[0]?.data ?? null) as { keHoach?: DongKeHoach[]; tuKhoaTrang?: Record<string, { loi?: string; ds: string[] }> } | null;
+  type Sua = { title?: string; url?: string; loaiHinh?: string; khuVuc?: string; muc?: string };
+  const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; nhom?: "seed" | "longtail"; bo?: string; sua?: Sua; xoa?: boolean;
+    themDong?: { khuVuc?: string; muc?: string; loaiHinh?: string; title?: string; url?: string; seed?: string; longtail?: string } };
+  const data = (await docBan(admin, KHOA_NHAP)) ?? (await docBan(admin, KHOA));
   if (!data) return loi("Chưa nạp tệp từ khoá");
-  // BỚT câu (anh 04/12/2026: "chỗ thêm bớt từ khoá"): bỏ câu khỏi mọi dòng của trang (Seed + Longtail) + khối từ khoá trang trên web
-  if (bo) {
-    const loc = (s: string) => s.split("\n").filter((x) => x.trim().toLowerCase() !== bo).join("\n");
-    for (const k of data.keHoach ?? []) if (k.trang === trang && k.tang === "Trang") { k.longtail = loc(k.longtail); k.loi = loc(k.loi); }
-    const t = data.tuKhoaTrang?.[trang]; if (t) t.ds = t.ds.filter((x) => x.toLowerCase() !== bo);
-    const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
+  const kh = (data.keHoach ??= []);
+  const chuanUrl = (u: string) => (u.trim().replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "").replace(/\/+$/, "") || "/");
+  const trang = chuanUrl(String(b.trang ?? ""));
+  const dongCua = kh.filter((k) => k.trang === trang && k.tang === "Trang");
+  const ghi = async (extra: Record<string, unknown> = {}) => {
+    data.capNhat = new Date().toISOString();
+    const { error } = await admin.from("site_content").upsert({ key: KHOA_NHAP, data });
     if (error) return loi(`Không lưu được: ${error.message}`, 500);
-    revalidateTag("noi-dung", "max");
-    return NextResponse.json({ ok: true, bo: true });
+    return NextResponse.json({ ok: true, ...extra });
+  };
+  if (b.themDong) {
+    const t = b.themDong, url = chuanUrl(String(t.url ?? ""));
+    if (!url.startsWith("/") || url === "/") return loi("URL phải bắt đầu bằng /");
+    if (kh.some((k) => k.trang === url && k.tang === "Trang")) return loi("URL này đã có trong kế hoạch");
+    const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
+    kh.push({ khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
+      noi: String(t.khuVuc ?? "").trim(), loi: tachCau(String(t.seed ?? "")).join("\n"), longtail: tachCau(String(t.longtail ?? "").replace(/;/g, "\n")).join("\n"),
+      dacDiem: "", nhom: "", google: 0, soTin: 0, title: String(t.title ?? "").trim(), trang: url, xin: "", chon: true });
+    return ghi({ them: true });
   }
-  const dong = (data.keHoach ?? []).find((k) => k.trang === trang && k.tang === "Trang");
-  if (!dong) return loi("Không thấy trang trong kế hoạch");
-  const co = new Set(dong.longtail.split("\n").map((x) => x.trim().toLowerCase()));
+  if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
+  if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
+  if (b.sua) {
+    const s = b.sua;
+    if (s.url !== undefined) {
+      const moi = chuanUrl(s.url);
+      if (!moi.startsWith("/") || moi === "/") return loi("URL phải bắt đầu bằng /");
+      if (moi !== trang && kh.some((k) => k.trang === moi && k.tang === "Trang")) return loi("URL mới đã có ở dòng khác — một URL một trang");
+      for (const k of dongCua) k.trang = moi;
+    }
+    if (s.title !== undefined) { dongCua[0].title = s.title.replace(/\s+/g, " ").trim(); for (const k of dongCua.slice(1)) k.title = ""; }
+    if (s.loaiHinh !== undefined) for (const k of dongCua) k.loaiHinh = s.loaiHinh.trim();
+    if (s.khuVuc !== undefined) for (const k of dongCua) { k.khuVuc = s.khuVuc.trim(); k.noi = s.khuVuc.trim(); }
+    if (s.muc !== undefined) for (const k of dongCua) { k.loiGoc = s.muc.trim(); k.muc = /thuê/i.test(s.muc) ? "thue" : "ban"; }
+    return ghi({ sua: true });
+  }
+  const bo = String(b.bo ?? "").trim().toLowerCase();
+  if (bo) {
+    const loc = (x: string) => x.split("\n").filter((y) => y.trim().toLowerCase() !== bo).join("\n");
+    for (const k of dongCua) { k.longtail = loc(k.longtail); k.loi = loc(k.loi); }
+    return ghi({ bo: true });
+  }
+  const them = String(b.them ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
+  if (!them.length) return loi("Thiếu câu");
+  const co = new Set(dongCua.flatMap((k) => [...tachCau(k.longtail), ...tachCau(k.loi)]).map((x) => x.toLowerCase()));
   const moi = them.filter((x) => !co.has(x.toLowerCase()));
-  dong.longtail = [dong.longtail, ...moi].filter(Boolean).join("\n");
-  const tk = (data.tuKhoaTrang ??= {}); const t = (tk[trang] ??= { ds: [] });
-  t.ds = [...new Map([...t.ds, ...moi].map((x) => [x.toLowerCase(), x])).values()];
-  const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
-  if (error) return loi(`Không lưu được: ${error.message}`, 500);
-  if (moi.length) revalidateTag("noi-dung", "max");
-  return NextResponse.json({ ok: true, them: moi.length, longtail: dong.longtail });
+  if (b.nhom === "seed") dongCua[0].loi = [dongCua[0].loi, ...moi].filter(Boolean).join("\n");
+  else dongCua[0].longtail = [dongCua[0].longtail, ...moi].filter(Boolean).join("\n");
+  return ghi({ them: moi.length, loi: dongCua[0].loi, longtail: dongCua[0].longtail });
 }
