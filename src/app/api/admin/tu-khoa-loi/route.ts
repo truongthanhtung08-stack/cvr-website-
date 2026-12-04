@@ -222,6 +222,23 @@ export async function POST(req: Request) {
 //   { trang, sua: { title?, url?, loaiHinh?, khuVuc?, muc? } }   sửa dòng (url mới: đổi đường dẫn mọi dòng của trang)
 //   { themDong: { khuVuc, muc, loaiHinh, title, url, seed, longtail } }   thêm trang mới
 //   { trang, xoa: true }       xoá trang khỏi kế hoạch
+// CHỖ ĐÚNG CỦA MỘT DÒNG TRONG BẢNG (anh 04/12/2026: "hiện đúng vị trí, theo địa điểm và loại hình"): ngay sau dòng cuối cùng
+//   ① cùng Mục đích + Loại hình + Tỉnh theo URL (/mua-ban/<loại>/<tỉnh>…) → ② cùng Tỉnh + Mục đích + Loại hình (chữ, không phân biệt hoa thường)
+//   → ③ cùng Tỉnh + Mục đích → ④ cùng Tỉnh → cuối bảng.
+function viTriDung(kh: DongKeHoach[], url: string, khuVuc: string, loaiHinh: string, muc: string): number {
+  const p = url.split("/").filter(Boolean), goc = p.length >= 3 ? `/${p.slice(0, 3).join("/")}` : "";
+  const thuong = (x: string | undefined) => (x ?? "").trim().toLowerCase();
+  const kv = thuong(khuVuc), lh = thuong(loaiHinh);
+  const sau = (dk: (k: DongKeHoach) => boolean) => { for (let i = kh.length - 1; i >= 0; i--) if (kh[i].tang === "Trang" && dk(kh[i])) return i + 1; return -1; };
+  for (const dk of [
+    (k: DongKeHoach) => !!goc && (k.trang === goc || k.trang.startsWith(goc + "/")),
+    (k: DongKeHoach) => thuong(k.khuVuc) === kv && k.muc === muc && thuong(k.loaiHinh) === lh,
+    (k: DongKeHoach) => thuong(k.khuVuc) === kv && k.muc === muc,
+    (k: DongKeHoach) => thuong(k.khuVuc) === kv,
+  ]) { const i = sau(dk); if (i >= 0) return i; }
+  return kh.length;
+}
+
 export async function PATCH(req: Request) {
   const { admin, err } = await chiAdmin();
   if (err) return err;
@@ -247,13 +264,7 @@ export async function PATCH(req: Request) {
     const kq = await kiemDuong(new URL(req.url).origin, url);
     if (!kq.ok) return loi(kq.nhan);
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
-    // Đặt dòng mới NGAY SAU dòng cùng Tỉnh + Mục đích + Loại hình (không có thì cùng Tỉnh + Mục đích, rồi cùng Tỉnh) — đúng chỗ trong bảng
-    const kv = String(t.khuVuc ?? "").trim(), lh = String(t.loaiHinh ?? "").trim(), mm = /thuê/i.test(md) ? "thue" : "ban";
-    const sauCung = (dk: (k: DongKeHoach) => boolean) => { for (let i = kh.length - 1; i >= 0; i--) if (dk(kh[i])) return i + 1; return -1; };
-    let viTri = sauCung((k) => k.khuVuc === kv && k.muc === mm && k.loaiHinh === lh);
-    if (viTri < 0) viTri = sauCung((k) => k.khuVuc === kv && k.muc === mm);
-    if (viTri < 0) viTri = sauCung((k) => k.khuVuc === kv);
-    kh.splice(viTri < 0 ? kh.length : viTri, 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
+    kh.splice(viTriDung(kh, url, String(t.khuVuc ?? ""), String(t.loaiHinh ?? ""), /thuê/i.test(md) ? "thue" : "ban"), 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
       noi: String(t.khuVuc ?? "").trim(), loi: tachCau(String(t.seed ?? "")).join("\n"), longtail: tachCau(String(t.longtail ?? "").replace(/;/g, "\n")).join("\n"),
       dacDiem: "", nhom: "", google: 0, soTin: 0, title: String(t.title ?? "").trim(), trang: url, xin: "", chon: true });
     return ghi({ them: true });
@@ -273,6 +284,12 @@ export async function PATCH(req: Request) {
     if (s.loaiHinh !== undefined) for (const k of dongCua) k.loaiHinh = s.loaiHinh.trim();
     if (s.khuVuc !== undefined) for (const k of dongCua) { k.khuVuc = s.khuVuc.trim(); k.noi = s.khuVuc.trim(); }
     if (s.muc !== undefined) for (const k of dongCua) { k.loiGoc = s.muc.trim(); k.muc = /thuê/i.test(s.muc) ? "thue" : "ban"; }
+    // Đổi URL / Tỉnh / Loại hình / Mục đích → dòng chuyển về đúng nhóm trong bảng (không nằm lạc chỗ cũ)
+    if (s.url !== undefined || s.khuVuc !== undefined || s.loaiHinh !== undefined || s.muc !== undefined) {
+      const conLai = kh.filter((k) => !dongCua.includes(k)), d = dongCua[0];
+      conLai.splice(viTriDung(conLai, d.trang, d.khuVuc, d.loaiHinh, d.muc), 0, ...dongCua);
+      data.keHoach = conLai;
+    }
     return ghi({ sua: true });
   }
   const bo = String(b.bo ?? "").trim().toLowerCase();
