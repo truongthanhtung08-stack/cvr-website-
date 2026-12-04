@@ -427,7 +427,7 @@ function ThemTrang({ xong, mau }: { xong: () => void; mau?: { tinh: string; tran
   return (
     <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-5">
       {chon("muc", "1. Mục đích", [["Mua bán", "Mua bán"], ["Cho thuê", "Cho thuê"]])}
-      {chon("loai", "2. Loại hình", [["", "— Tất cả loại hình —"], ...ds.map((c) => [c.slug, c.label] as [string, string])])}
+      {chon("loai", "2. Loại hình", [["", "— Tất cả loại hình —"], ...ds.map((c) => [c.slug, `${c.label} — /${c.slug}`] as [string, string])])}
       {chon("tinh", "3. Tỉnh thành", TINH_8.map((t) => [t, t] as [string, string]))}
       <label className="block text-xs text-cvr-muted">4. Nơi (thành phố / phường / dự án)
         <input value={v.noi} onChange={(e) => dat("noi", e.target.value)} placeholder="vd Nha Trang, Hòa Xuân, Sun Cosmo" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
