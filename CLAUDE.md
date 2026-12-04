@@ -69,6 +69,12 @@ sẵn 316 trang. Nạp Admin lần cuối 09:15 04/12 (sheet "Kế hoạch" 7 c�
 **CHƯA XONG (anh: "bố trí Admin", "đưa hết câu có từ mua bán lên"):** `src/app/admin/tu-khoa-loi/page.tsx` — khoá gộp dòng đổi để mọi dạng hiển thị
 1 URL = 1 dòng (đã commit cùng lần bàn giao, CHƯA PUSH, tsc qua, chưa xem trên Chrome) · việc tiếp: trong hàm `DsCau` (~dòng 22) xếp câu bắt đầu
 "mua bán" lên đầu mỗi ô → tsc → anh nói push thì push → chụp Admin kiểm bố cục. Vercel Usage $17,82 / $20 tín dụng (còn ~10 ngày kỳ) → gom, push ÍT.
+**04/12 khuya — ĐÃ LÊN WEB d3618eef (đã thử trên Admin thật):** Admin → Từ khoá lõi: anh TỰ thêm / sửa / xoá trang, URL, Title, Seed, Longtail bằng tay —
+nút "+ Thêm trang vào nhóm này" (tiêu đề nhóm) · "+ Thêm trang dưới dòng này" (từng dòng) · form dựng URL từ Mục đích → Loại hình → Tỉnh → Nơi / Đặc điểm,
+máy chủ mở thử URL trước khi nhận (404 / trùng → chặn) · sửa URL / Tỉnh / Loại hình thì dòng tự về đúng nhóm (`viTriDung`, route tu-khoa-loi) · trang giá rẻ hết bị
+đẩy nhầm về trang cha (`trangCha.ts` tính mốc giá rẻ trước). Bản nháp còn 2 việc Hòa Xuân (URL đúng `/mua-ban/dat-nen-du-an/da-nang/phuong-hoa-xuan`) — ANH TỰ DUYỆT.
+844 dòng chưa có Title riêng (tệp không có Title cho các URL này) — anh tự ghi tay trên Admin, Claude không điền. Vercel tự dựng hay hỏng ở bước tải font Google
+→ Deployments → ⋯ → Create Deployment → main → Deploy to Production (nút Redeploy đòi mã email).
 **04/12 tối — commit 7d10844b, CHƯA PUSH:** tệp 8 tỉnh (Desktop `CT tông thể\Final 0412_… (8 tinh - ghep du - 1 Title 1 URL).xlsx`, có cột Trạng thái index)
 đã ghi vào sheet "Kế hoạch" của `HE-THONG-TU-KHOA.xlsx` (567 dòng = 394 URL tệp + 161 URL Admin cũ giữ từ khoá, Title trùng thì bỏ; sao lưu `_cu\…truoc-nap-8-tinh-04-12.xlsx`;
 máy đọc Admin: chữ lõi 0 đổi, 0 Title trùng URL). Biển chỉ gắn thành phố biển (Quy Nhơn · Phan Thiết · Tuy Hòa · Đồng Hới · Nha Trang `/…/gan-bien`), bỏ trang ven biển cấp tỉnh
