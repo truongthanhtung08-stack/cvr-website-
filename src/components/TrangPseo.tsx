@@ -54,7 +54,8 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   if (dk.giaRe) danhDauGiaRe([...listings, ...hetHan]); // mốc trung bình trên cả bộ tin — cùng mốc với sitemap (pseo.ts)
   const path = duongDan(dk);
   // H1 = Title Google của tệp từ khoá (anh 04/12/2026: "Title Google và title trên web là 1"); không có → như cũ
-  const heading = titleTep(path) ?? (dk.giaRe || dk.dacDiem ? tieuDe(dk) : `${tieuDe(dk)} ${thangHienTai()}`);
+  // trang chưa có Title riêng: H1 = đúng Title Google công thức (anh 05/12/2026: "đồng nhất Title Google"); trang top / giữ cũ: như cũ
+  const heading = titleGoogle(dk);
   // MỌI TRANG pSEO MỘT CẤU TRÚC (anh 26/11/2026: "cả ngàn trang pSEO, không riêng giá rẻ"; "không trang nào mỏng"; giá rẻ là một trong
   // nhiều đặc điểm). Danh sách theo mức chính xác: ① đúng 100% câu của trang → ② cùng loại hình + nơi (bỏ đặc điểm / giá / phòng ngủ /
   // pháp lý / hướng) → ③ cùng loại hình cả tỉnh → ④ cùng mục đích cả tỉnh. Mỗi mức VIP → Basic → mới nhất (giá rẻ: rẻ → cao);
