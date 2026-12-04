@@ -185,8 +185,10 @@ export async function POST(req: Request) {
     const { error } = await admin.from("site_content").upsert({ key: KHOA, data });
     if (error) return loi(`Không lưu được: ${error.message}`, 500);
     await admin.from("site_content").delete().eq("key", KHOA_NHAP);
-    revalidateTag("noi-dung", "max");
-    revalidateTag("listings", "max");
+    // expire: 0 (anh 05/12/2026: "sửa thì phải hiện đúng"): "max" phục vụ bản CŨ cho lượt mở đầu sau Duyệt — anh mở trang thấy
+    // Title cũ. Hết hạn ngay → lượt kế tiếp nhận bản mới. Chỉ chạy khi anh bấm Duyệt (vài lần/ngày) — chi phí như trước.
+    revalidateTag("noi-dung", { expire: 0 });
+    revalidateTag("listings", { expire: 0 });
     return NextResponse.json({ ok: true, duyet: true });
   }
   if (q.get("boNhap")) {
