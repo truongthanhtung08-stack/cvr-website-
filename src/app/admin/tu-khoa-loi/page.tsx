@@ -283,7 +283,8 @@ export default function TuKhoaLoiPage() {
                         {d.tieuDeWeb && d.title && d.tieuDeWeb !== d.title && <div className="mt-1 px-1 text-[11px] font-normal text-amber-700">Web đang: {d.tieuDeWeb}</div>}
                       <div className="mt-2 text-xs font-normal [overflow-wrap:anywhere]"><OSua nhieuDong v={d.trang} cls="text-cvr-blue" luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { url: x } })).ok) napHienTai(); }} />
                         <div className="mt-1 flex gap-2 px-1"><a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-muted hover:underline">Mở trang</a>
-                        <button type="button" className="text-cvr-faint hover:text-red-600" onClick={async () => { if (confirm(`Xoá trang ${d.trang} khỏi kế hoạch?`) && (await vaNhap({ trang: d.trang, xoa: true })).ok) doiDong(d.trang, () => null); }}>Xoá</button></div></div></td>
+                        <button type="button" className="text-cvr-faint hover:text-red-600" onClick={async () => { if (confirm(`Xoá trang ${d.trang} khỏi kế hoạch?`) && (await vaNhap({ trang: d.trang, xoa: true })).ok) doiDong(d.trang, () => null); }}>Xoá</button>
+                        <button type="button" className="text-cvr-ink hover:underline" onClick={() => setThemNhom((x) => x === `d-${i}` ? null : `d-${i}`)}>+ Thêm trang dưới dòng này</button></div></div></td>
                       {/* 1 URL = 1 dòng: trạng thái index ghi theo URL, mọi câu trong dòng cùng trạng thái (anh 04/12/2026) — Chưa xin → Đã xin → Đã index */}
                       <td className="px-2 py-3 text-xs font-semibold">{!d.trang ? <span className="text-cvr-faint">—</span> : (
                         <select value={d.daIndex ? "da-co" : d.xin ? "da-xin" : ""} onChange={(e) => ghiIndex(d.trang, e.target.value as "" | "da-xin" | "da-co")}
@@ -293,6 +294,7 @@ export default function TuKhoaLoiPage() {
                       <div className="mt-1.5 whitespace-nowrap px-1 text-xs tabular-nums text-cvr-body">{d.daIndex ? (d.ngayIndex ? ngayVn(d.ngayIndex) : "") : d.xin ? ngayVn(d.xin) : ""}</div>
                       <div className="mt-1 px-1 text-xs">{d.hang ? <span className={d.top ? "font-semibold text-emerald-700" : "text-cvr-body"}>{d.hang}</span> : <span className="text-cvr-faint">—</span>}</div></td>
                     </tr>
+                    {themNhom === `d-${i}` && <tr><td colSpan={4} className="px-2 pb-3"><ThemTrang mau={{ tinh: d.khuVuc ?? "", trang: d.trang, muc: d.mucTen ?? "" }} sau={d.trang} xong={() => { setThemNhom(null); napHienTai(); }} /></td></tr>}
                     </Fragment>
                   ) : (
                     <tr key={d.trang || d.longtail} className="border-b border-cvr-line/60 align-top">
@@ -381,7 +383,7 @@ const DAC_DIEM_CHON: Record<"ban" | "thue", [string, string][]> = {
     ["gia-duoi-3-trieu", "dưới 3 triệu"], ["gia-duoi-5-trieu", "dưới 5 triệu"], ["gia-duoi-10-trieu", "dưới 10 triệu"], ["gia-duoi-20-trieu", "dưới 20 triệu"],
     ["1-phong-ngu", "1 phòng ngủ"], ["2-phong-ngu", "2 phòng ngủ"], ["3-phong-ngu", "3 phòng ngủ"]],
 };
-function ThemTrang({ xong, mau }: { xong: () => void; mau?: { tinh: string; trang: string; muc: string } }) {
+function ThemTrang({ xong, mau, sau }: { xong: () => void; mau?: { tinh: string; trang: string; muc: string }; sau?: string }) {
   // Thêm tại nhóm có sẵn: Mục đích · Loại hình · Tỉnh điền sẵn theo dòng đầu nhóm (loại hình lấy từ URL dòng đó)
   const [v, setV] = useState(() => {
     const thue = mau ? mau.trang.startsWith("/cho-thue") || /thuê/i.test(mau.muc) : false;
@@ -408,7 +410,7 @@ function ThemTrang({ xong, mau }: { xong: () => void; mau?: { tinh: string; tran
     setDang(true);
     const k = await kiem();
     if (!k.ok) { setDang(false); return; }
-    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: cat?.label ?? "", title: v.title, url, seed: v.seed, longtail: v.longtail } });
+    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: cat?.label ?? "", title: v.title, url, seed: v.seed, longtail: v.longtail, sau } });
     setDang(false);
     if (j.ok) xong();
   };

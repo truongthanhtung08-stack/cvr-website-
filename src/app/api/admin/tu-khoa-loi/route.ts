@@ -244,7 +244,7 @@ export async function PATCH(req: Request) {
   if (err) return err;
   type Sua = { title?: string; url?: string; loaiHinh?: string; khuVuc?: string; muc?: string };
   const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; nhom?: "seed" | "longtail"; bo?: string; sua?: Sua; xoa?: boolean;
-    themDong?: { khuVuc?: string; muc?: string; loaiHinh?: string; title?: string; url?: string; seed?: string; longtail?: string } };
+    themDong?: { khuVuc?: string; muc?: string; loaiHinh?: string; title?: string; url?: string; seed?: string; longtail?: string; sau?: string } };
   const data = (await docBan(admin, KHOA_NHAP)) ?? (await docBan(admin, KHOA));
   if (!data) return loi("Chưa nạp tệp từ khoá");
   const kh = (data.keHoach ??= []);
@@ -264,7 +264,9 @@ export async function PATCH(req: Request) {
     const kq = await kiemDuong(new URL(req.url).origin, url);
     if (!kq.ok) return loi(kq.nhan);
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
-    kh.splice(viTriDung(kh, url, String(t.khuVuc ?? ""), String(t.loaiHinh ?? ""), /thuê/i.test(md) ? "thue" : "ban"), 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
+    // "+ Thêm trang dưới dòng này": ngay sau dòng anh bấm; không thì chỗ đúng theo nhóm
+    const sauDong = t.sau ? kh.map((k) => k.trang).lastIndexOf(chuanUrl(String(t.sau))) : -1;
+    kh.splice(sauDong >= 0 ? sauDong + 1 : viTriDung(kh, url, String(t.khuVuc ?? ""), String(t.loaiHinh ?? ""), /thuê/i.test(md) ? "thue" : "ban"), 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
       noi: String(t.khuVuc ?? "").trim(), loi: tachCau(String(t.seed ?? "")).join("\n"), longtail: tachCau(String(t.longtail ?? "").replace(/;/g, "\n")).join("\n"),
       dacDiem: "", nhom: "", google: 0, soTin: 0, title: String(t.title ?? "").trim(), trang: url, xin: "", chon: true });
     return ghi({ them: true });
