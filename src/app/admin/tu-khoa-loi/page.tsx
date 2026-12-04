@@ -192,17 +192,17 @@ export default function TuKhoaLoiPage() {
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
             </div>
             <div className="mt-3 overflow-x-auto">
-              <table className={`w-full text-sm ${gon8 ? "min-w-[980px] table-fixed" : "min-w-[860px]"}`}>
+              <table className={`w-full text-sm ${gon8 ? "table-fixed" : "min-w-[860px]"}`}>
                 {gon8 && (
                   <colgroup>
-                    <col className="w-[76px]" /><col className="w-[64px]" /><col className="w-[92px]" /><col /><col />
-                    <col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[84px]" /><col className="w-[52px]" /><col className="w-[48px]" />
+                    <col className="w-[70px]" /><col className="w-[60px]" /><col className="w-[84px]" /><col />
+                    <col className="w-[170px]" /><col className="w-[150px]" /><col className="w-[104px]" /><col className="w-[50px]" /><col className="w-[46px]" />
                   </colgroup>
                 )}
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
                     {gon8 ? (<>
-                      <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed</th><th className="px-3 py-2.5">Longtail</th>
+                      <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed · Longtail</th>
                       <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5">Trạng thái index</th><th className="px-2 py-2.5">Ngày</th><th className="px-2 py-2.5">Hạng</th>
                     </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
@@ -214,7 +214,7 @@ export default function TuKhoaLoiPage() {
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
                     {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={10} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                      <tr className="bg-cvr-surface"><td colSpan={9} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       <td className="px-3 py-3 text-cvr-body">{d.khuVuc}</td>
@@ -223,8 +223,7 @@ export default function TuKhoaLoiPage() {
                       <td className="px-3 py-3 leading-relaxed"><DsCau s={d.tuKhoa} bo={d.trang ? async (c) => {
                         const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang: d.trang, bo: c }) })).json().catch(() => ({}));
                         if (j.ok) setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, tuKhoa: (y.tuKhoa ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") } : y)) }));
-                      } : undefined} /></td>
-                      <td className="px-3 py-3 leading-relaxed"><DsCau s={d.longtail ?? ""} bo={d.trang ? async (c) => {
+                      } : undefined} /><div className="mt-1.5 border-t border-cvr-line pt-1.5" /><DsCau s={d.longtail ?? ""} bo={d.trang ? async (c) => {
                         const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang: d.trang, bo: c }) })).json().catch(() => ({}));
                         if (j.ok) setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") } : y)) }));
                       } : undefined} />{d.trang && <ThemCau trang={d.trang} xong={(lt) => setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: lt } : y)) }))} />}</td>
