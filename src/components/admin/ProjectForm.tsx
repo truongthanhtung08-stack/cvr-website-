@@ -790,8 +790,10 @@ export default function ProjectForm({
         <ImagePicker
           value={images}
           onChange={setImages}
-          maxImages={soAnhDuAnToiDa(billing, tier)}
-          tierName={goiDuAn(billing).find((p) => p.tierId === tier)?.name}
+          // Admin nạp / sửa dự án: không giới hạn ảnh theo gói (anh 04/12/2026 — gói dự án trên Admin chưa có số ảnh → Basic thành 0/0, không thêm được ảnh).
+          // Khách tự đăng dự án (Tài khoản) vẫn theo số ảnh của gói CVR-PJ do Admin đặt.
+          maxImages={khachHang ? soAnhDuAnToiDa(billing, tier) : undefined}
+          tierName={khachHang ? goiDuAn(billing).find((p) => p.tierId === tier)?.name : undefined}
         />
       </Panel>
 

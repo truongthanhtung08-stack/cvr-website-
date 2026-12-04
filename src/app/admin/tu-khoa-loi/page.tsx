@@ -371,6 +371,9 @@ function DanDaIndex({ xong }: { xong: () => void }) {
 // THÊM TRANG ĐÚNG VỊ TRÍ (anh 04/12/2026: "thêm trang, URL, Title Google … vào đúng vị trí, không nhảy lung tung, đúng địa điểm, loại hình"):
 // URL DỰNG từ Mục đích → Loại hình → Tỉnh → Nơi (thành phố / phường / dự án) hoặc Đặc điểm — đúng cấu trúc trang web; máy chủ mở thử URL
 // trước khi nhận (404 = sai cấu trúc → không thêm). Vẫn sửa tay được URL; mọi URL đều qua bước kiểm.
+// Tên loại hình trong ô chọn: menu web có hai mục cùng chữ "Đất" (đường dẫn khác nhau) → ghi rõ để chọn đúng
+const TEN_RIENG: Record<string, string> = { "dat-nong-nghiep": "Đất nông nghiệp, đất vườn", "dat-nen-du-an": "Đất nền dự án", dat: "Đất (mọi loại đất)" };
+const tenLoai = (c: { slug: string; label: string }) => TEN_RIENG[c.slug] ?? c.label;
 const TINH_8 = ["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Đắk Lắk", "Lâm Đồng", "Quảng Trị", "Quảng Ngãi"];
 const slugVi = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const DAC_DIEM_CHON: Record<"ban" | "thue", [string, string][]> = {
@@ -410,7 +413,7 @@ function ThemTrang({ xong, mau, sau }: { xong: () => void; mau?: { tinh: string;
     setDang(true);
     const k = await kiem();
     if (!k.ok) { setDang(false); return; }
-    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: cat?.label ?? "", title: v.title, url, seed: v.seed, longtail: v.longtail, sau } });
+    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: cat ? tenLoai(cat) : "", title: v.title, url, seed: v.seed, longtail: v.longtail, sau } });
     setDang(false);
     if (j.ok) xong();
   };
@@ -429,7 +432,7 @@ function ThemTrang({ xong, mau, sau }: { xong: () => void; mau?: { tinh: string;
   return (
     <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-5">
       {chon("muc", "1. Mục đích", [["Mua bán", "Mua bán"], ["Cho thuê", "Cho thuê"]])}
-      {chon("loai", "2. Loại hình", [["", "— Tất cả loại hình —"], ...ds.map((c) => [c.slug, `${c.label} — /${c.slug}`] as [string, string])])}
+      {chon("loai", "2. Loại hình", [["", "— Tất cả loại hình —"], ...ds.map((c) => [c.slug, tenLoai(c)] as [string, string])])}
       {chon("tinh", "3. Tỉnh thành", TINH_8.map((t) => [t, t] as [string, string]))}
       <label className="block text-xs text-cvr-muted">4. Nơi (thành phố / phường / dự án)
         <input value={v.noi} onChange={(e) => dat("noi", e.target.value)} placeholder="vd Nha Trang, Hòa Xuân, Sun Cosmo" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
