@@ -185,11 +185,11 @@ export default function TuKhoaLoiPage() {
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
             </div>
             <div className="mt-3 overflow-x-auto">
-              <table className={`w-full text-sm ${gon8 ? "min-w-[1180px] table-fixed" : "min-w-[860px]"}`}>
+              <table className={`w-full text-sm ${gon8 ? "min-w-[980px] table-fixed" : "min-w-[860px]"}`}>
                 {gon8 && (
                   <colgroup>
-                    <col className="w-[84px]" /><col className="w-[72px]" /><col className="w-[120px]" /><col /><col />
-                    <col className="w-[210px]" /><col className="w-[230px]" /><col className="w-[56px]" /><col className="w-[56px]" />
+                    <col className="w-[76px]" /><col className="w-[64px]" /><col className="w-[92px]" /><col /><col />
+                    <col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[44px]" /><col className="w-[44px]" />
                   </colgroup>
                 )}
                 <thead>
@@ -222,7 +222,7 @@ export default function TuKhoaLoiPage() {
                         if (j.ok) setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") } : y)) }));
                       } : undefined} />{d.trang && <ThemCau trang={d.trang} xong={(lt) => setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: lt } : y)) }))} />}</td>
                       <td className="px-3 py-3 font-medium leading-snug text-cvr-ink">{d.title || d.tieuDeWeb}</td>
-                      <td className="px-3 py-3 text-xs leading-snug [overflow-wrap:anywhere]">{d.trang ? <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline">https://coastalland.vn{d.trang}</a> : <span className="text-cvr-faint">chưa có trang</span>}</td>
+                      <td className="px-3 py-3 text-xs leading-snug [overflow-wrap:anywhere]">{d.trang ? <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline">{d.trang}</a> : <span className="text-cvr-faint">chưa có trang</span>}</td>
                       <td className="px-2 py-3 text-center font-semibold text-emerald-700">{d.daIndex ? "x" : ""}</td>
                       <td className="px-2 py-3 text-center font-semibold text-amber-700">{d.daIndex ? "" : "x"}</td>
                     </tr>
