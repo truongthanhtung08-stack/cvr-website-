@@ -11,7 +11,7 @@ export default function TuKhoaPhoBien({ loi, ds }: { loi: string; ds: TuKhoaTran
   return (
     <section aria-labelledby="tim-kiem-pho-bien" className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
       <h2 id="tim-kiem-pho-bien" className="text-[20px] font-normal tracking-tight text-cvr-ink sm:text-[22px]">Tìm kiếm phổ biến: {loi}</h2>
-      <DanhSachThuGon the="ul" anBangCss soHien={24} className="mt-4 flex flex-wrap gap-2">
+      <DanhSachThuGon the="ul" anBangCss soHien={8} className="mt-4 flex flex-wrap gap-2">
         {ds.map((t) => (
           <li key={t.cau}>
             {t.href ? <Link href={t.href} className={`${o} transition hover:border-cvr-ink hover:text-cvr-ink`}>{t.cau}</Link> : <span className={o}>{t.cau}</span>}

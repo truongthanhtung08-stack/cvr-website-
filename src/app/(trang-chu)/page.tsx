@@ -129,7 +129,8 @@ export default async function Home() {
             const tatCaTin = [...tinDu, ...soTinTinh];
             const dem = (muc: "ban" | "thue") => !ten || !kvO ? null : tatCaTin.filter((l) => khop(l, { muc, tinh: kvO, thanhPho: tp })).length;
             const so = dem("ban"), soThue = dem("thue");
-            const b = so === null ? a : { ...a, count: `${so.toLocaleString("vi-VN")} mua bán · ${(soThue ?? 0).toLocaleString("vi-VN")} cho thuê` };
+            // anh 04/12/2026: ghi TỔNG số tin của khu vực (mua bán + cho thuê), bỏ tách "mua bán · cho thuê"
+            const b = so === null ? a : { ...a, count: `${(so + (soThue ?? 0)).toLocaleString("vi-VN")} tin` };
             return tp ? { ...b, href: `/mua-ban/${slugKhuVuc(tp.tinh)}/${tp.slug}` } : b;
           }))} />
           {/* cuoiTrang: khi đang mở danh sách Tin tức thì Tin tức là khối cuối (khối Tìm kiếm phổ biến ẩn) → cách footer đúng chuẩn */}

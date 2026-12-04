@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DanhSachThuGon from "@/components/DanhSachThuGon";
 import type { Listing } from "@/lib/data";
 import { giaMoiM2 } from "@/lib/chiSoGia";
 import { duongDan, giuSoCu, phuongCuaTin, tenCu, tieuDe, type DieuKien } from "@/lib/pseo";
@@ -44,7 +45,7 @@ function nhomTheo(tin: Listing[], khoa: (l: Listing) => string | undefined, thue
 // MÓN (condotel, căn hộ 2 phòng ngủ…) + NƠI (Đà Nẵng; Sơn Trà, Đà Nẵng; đường …) — để đặt câu tự nhiên, không ghép máy
 function monNoi(dk: DieuKien) {
   const noi = dk.duong ? `đường ${dk.duong}, ${dk.tinh.name}` : dk.thanhPho ? `${dk.thanhPho.name}, ${dk.tinh.name}` : dk.phuong ? `${dk.phuong}, ${dk.tinh.name}` : dk.tinh.name;
-  const mon = tieuDe(dk).replace(noi, " ").replace(/^(Bán|Cho thuê|Mua bán)\s+/i, "").replace(/\s+/g, " ").trim() || "nhà đất";
+  const mon = tieuDe(dk).replace(noi, " ").replace(/^(Bán|Cho thuê|Mua bán)\s+/i, "").replace(/\s+/g, " ").trim().replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase()) || "nhà đất"; // "Giá đất Đà Nẵng", không "Giá Đất"
   // CỤM NGẮN khách gõ (chủ dự án 24/10/2026: "kết hợp ngắn vào long tail" — gợi ý Google: "chung cư huế giá", "căn hộ đà nẵng")
   const ngan = mon.replace(/^căn hộ chung cư/, "chung cư").replace(/^nhà riêng/, "nhà").replace(/^đất nền( dự án)?/, "đất");
   return { mon, noi, ngan };
@@ -228,9 +229,13 @@ export function hoiDapPseo(dk: DieuKien, tin: Listing[], cu = false): { q: strin
     const dt = dtAll.length ? `, diện tích ${(() => { const a = Math.min(...dtAll), b = Math.max(...dtAll); return a === b ? `${soVi(a)} m²` : `từ ${soVi(a)} đến ${soVi(b)} m²`; })()}` : "";
     ds.push({ q: `Giá ${thue ? "thuê " : ""}${mon} ${noi} ${thangVietTat} bao nhiêu?`, a: `${kg.includes(" đến ") ? `Từ ${kg}` : kg.charAt(0).toUpperCase() + kg.slice(1)}${dt}.` });
   }
+  // AI SEARCH (anh 04/12/2026, cột "AI Mode" tệp từ khoá: mặt bằng giá theo khu vực · phân khúc · kênh tra cứu Coastal Land; ≥ 5 câu,
+  // gọn): giá theo khu vực thay câu "ở khu vực nào" (một câu, tối đa 5 khu vực) · mức giá (bán) · nơi tra cứu.
   if (g && g.khuVucGia.length >= 2) {
-    ds.push({ q: `${thue ? "Thuê" : "Mua"} ${mon} ${noi} ${thangHienTai()} ở khu vực nào?`, a: `${g.khuVucGia.map((k) => `${k.ten}${k.cu ? ` (${k.cu})` : ""}`).join(", ")}.` });
+    ds.push({ q: `Giá ${thue ? "thuê " : ""}${mon} ${noi} theo khu vực?`, a: `${g.khuVucGia.slice(0, 5).map((k) => `${k.ten}: ${k.gia.replace(/\.$/, "").replace(/^Giá( thuê)? /, "")}`).join("; ")}.` });
   }
+  if (g?.phanKhuc.length) ds.push({ q: `${mon.charAt(0).toUpperCase()}${mon.slice(1)} ${noi} có những mức giá nào?`, a: `${g.phanKhuc.map((p) => `${p.ten}: ${p.mo.replace(/\s*\(ví dụ:[^)]*\)/, "").replace(/\.$/, "").replace(/^Giá /, "")}`).join("; ")}.` });
+  ds.push({ q: `Tra cứu, tìm tin ${mon} ${noi} ở đâu?`, a: `Trên Coastal Land (coastalland.vn), mục ${thue ? "Cho thuê" : "Mua bán"} ${dk.tinh.name}: tin có ảnh, giá, diện tích, vị trí trên bản đồ, cập nhật ${thangHienTai()}.` });
   return ds;
 }
 
@@ -249,14 +254,18 @@ export default function HoiDapPseo({ hoiDap }: { hoiDap: { q: string; a: string 
         }}
       />
       <h2 id="hoi-dap" className="text-[20px] font-normal tracking-tight text-cvr-ink sm:text-[22px]">Câu hỏi thường gặp</h2>
-      <dl className="mt-4 max-w-[980px] space-y-4">
-        {hoiDap.map((h) => (
-          <div key={h.q}>
-            <dt className="text-[16px] font-semibold text-cvr-ink">{h.q}</dt>
-            <dd className="mt-1 text-[15px] leading-relaxed text-cvr-muted">{h.a}</dd>
-          </div>
+      {/* GỌN (anh 04/12/2026): mỗi câu một dòng bấm mở (<details>), mọi câu đóng, hiện 3 câu đầu + Xem thêm / Thu gọn (anh 04/12: "chỉ hiện tiêu đề gọn"). Chữ trả lời vẫn nằm trong HTML (Google đọc +
+          FAQPage trùng nguyên văn); bấm từ Google / Chế độ AI (#:~:text=… hoặc #hoi-dap-N) trình duyệt tự mở đúng câu và cuộn tới. */}
+      <DanhSachThuGon the="div" anBangCss soHien={3} className="mt-3 max-w-[980px] divide-y divide-cvr-line border-y border-cvr-line">
+        {hoiDap.map((h, i) => (
+          <details key={h.q} id={`hoi-dap-${i + 1}`} className="group scroll-mt-24 py-3">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-[16px] font-semibold text-cvr-ink [&::-webkit-details-marker]:hidden">
+              <span>{h.q}</span><span aria-hidden className="mt-0.5 text-cvr-faint transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-cvr-muted">{h.a}</p>
+          </details>
         ))}
-      </dl>
+      </DanhSachThuGon>
     </section>
   );
 }

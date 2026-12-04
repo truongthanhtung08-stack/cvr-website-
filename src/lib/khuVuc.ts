@@ -1,7 +1,7 @@
 import { provinceNamesNew, provinceNames } from "@/lib/locations";
 import { normalizeVi } from "@/lib/filters";
 import { thangHienTai } from "@/lib/thang";
-import { loiCuaTrang } from "@/lib/tuKhoaLoiStore";
+import { loiCuaTrang, titleTep } from "@/lib/tuKhoaLoiStore";
 
 // ============================================================================
 // TRANG THEO KHU VỰC — /mua-ban/da-nang · /cho-thue/hue · /du-an/quang-ngai …
@@ -50,6 +50,9 @@ export const khuVucTrongDiem: string[] = [
 export function tieuDeKhuVuc(muc: "ban" | "thue" | "duan", ten: string): string {
   // Tiêu đề theo chữ người gõ (chủ dự án chốt 16/10/2026): "Bán nhà đất Đà Nẵng tháng 10/2026"
   // Chữ lõi tầng tỉnh theo bảng từ khoá (Admin → Từ khoá lõi; trang đang top không có trong bảng nạp — tuKhoaLoiDoc.ts loại)
+  // Title Google của tệp từ khoá = tiêu đề trang (anh 04/12/2026); trang đang top không mang (route Admin bỏ khi nạp)
+  const tf = muc === "duan" ? undefined : titleTep(`/${muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
+  if (tf) return tf;
   const loi = muc === "duan" ? undefined : loiCuaTrang(`/${muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
   if (muc === "thue") return `${loi ?? "Cho thuê nhà đất"} ${ten} ${thangHienTai()}`;
   if (muc === "duan") return `Dự án bất động sản tại ${ten}`;

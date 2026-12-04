@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { docBangTuKhoaLoi, docThuongHieu, type DongKeHoach } from "@/lib/tuKhoaLoiDoc";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
-import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, trangGom } from "@/lib/pseo";
+import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, giuSoCu } from "@/lib/pseo";
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
 
 // ============================================================================
@@ -80,13 +80,14 @@ async function theoDoi(admin: NonNullable<ReturnType<typeof createAdminClient>>,
   let i = 0;
   for (const k of keHoach) {
     const dich = k.trang.replace(/\s*\(chưa có\)$/, "").trim();
-    // dạng gọn 03/12: trang đích chưa mở (chưa có tin) → từ khoá đang nằm ở trang cha gần nhất (cùng luật web, pseo.trangGom)
-    const duong = k.tang === "Trang" && dich.startsWith("/") ? trangGom(dich, tin) : dich;
+    // dạng gọn: MỖI DÒNG GIỮ ĐÚNG URL CỦA TITLE (anh 03/12 tối: mỗi trang một URL, đủ mọi loại hình; index theo chính trang đó, không mượn trang cha)
+    const gon = k.tang === "Trang" && dich.startsWith("/");
+    const duong = dich;
     const p = duong.startsWith("/") ? moiTrang.get(duong) : undefined;
     const trangKhac = !p && /^\/(gia-nha-dat|du-an|bao-cao-thi-truong|diem-tin-thi-truong|tin-tuc)(\/|$)/.test(duong); // trang giá, dự án: luôn mở, không qua cổng pSEO
     const co = !!p || trangKhac;
     if (co) coTrongFile.add(duong);
-    dong.set(`f${i++}`, { trang: co ? duong : "", muc: k.muc, tinh: k.noi, tang: k.tang, khuVuc: k.khuVuc, loaiHinh: k.loaiHinh, loiGoc: k.loiGoc, loTrinh: k.loTrinh, title: dich === duong ? k.title : "", mucTen: k.tang === "Trang" ? k.loiGoc : undefined, tuKhoa: k.loi, tieuDeWeb: p ? tieuDe(p.dk) : "", longtail: k.longtail,
+    dong.set(`f${i++}`, { trang: co || gon ? duong : "", muc: k.muc, tinh: k.noi, tang: k.tang, khuVuc: k.khuVuc, loaiHinh: k.loaiHinh, loiGoc: k.loiGoc, loTrinh: k.loTrinh, title: k.title, mucTen: k.tang === "Trang" ? k.loiGoc : undefined, tuKhoa: k.loi, tieuDeWeb: p ? tieuDe(p.dk) : "", longtail: k.longtail,
       hang: k.hang, top: dangTop(k.hang, duong), lich: /^\d{2}\/\d{2}$/.test(k.xin) ? k.xin : undefined, // lộ trình xin index (sheet Kế hoạch)
       dacDiem: k.dacDiem, nhom: k.nhom, google: k.google, soTin: p ? p.n : k.soTin, duChuan: p ? p.index : trangKhac, trongBang: true, coTrang: co, chon: !!k.chon,
       ...(co ? trangThaiIndex(duong, so, gSet) : { daIndex: false, xin: null }) });
@@ -138,7 +139,9 @@ export async function POST(req: Request) {
   const tuKhoaTrang = dongTrang.length ? Object.fromEntries(dongTrang.map((k) => {
     const seed = k.loi.split("\n").map((x) => x.trim()).filter(Boolean), lt = k.longtail.split("\n").map((x) => x.trim()).filter(Boolean);
     const ds = [...new Map([...seed, ...lt].map((x) => [x.toLowerCase(), x])).values()];
-    return [k.trang, { loi: seed[0] ? seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1) : undefined, ds }];
+    // Title Google của tệp = tiêu đề trang trên web (anh 04/12/2026); trang đang top giữ tiêu đề cũ
+    const title = k.title && !giuSoCu(k.trang) ? k.title.replace(/\s+/g, " ").trim() : undefined;
+    return [k.trang, { loi: seed[0] ? seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1) : undefined, ds, ...(title ? { title } : {}) }];
   })) : cuData.tuKhoaTrang ?? null;
   const data = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(), thuongHieu, tuKhoaTrang };
   const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
@@ -147,4 +150,39 @@ export async function POST(req: Request) {
   revalidateTag("noi-dung", "max");
   revalidateTag("listings", "max");
   return NextResponse.json({ ok: true, ...kq, thuongHieu });
+}
+
+// PATCH { trang, them: string } → anh thêm câu từ khoá cho một trang ngay trong Admin (anh 03/12/2026: "chừa chỗ để tao thêm từ khoá").
+// Ghi vào dòng Kế hoạch của trang + khối từ khoá trang trên web; mỗi lần thêm làm mới nội dung một lần.
+export async function PATCH(req: Request) {
+  const { admin, err } = await chiAdmin();
+  if (err) return err;
+  const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; bo?: string };
+  const trang = String(b.trang ?? "").trim(); const them = String(b.them ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
+  const bo = String(b.bo ?? "").trim().toLowerCase();
+  if (!trang.startsWith("/") || (!them.length && !bo)) return loi("Thiếu trang hoặc câu");
+  const { data: cu } = await admin.from("site_content").select("data").eq("key", "tu_khoa_loi").limit(1);
+  const data = (cu?.[0]?.data ?? null) as { keHoach?: DongKeHoach[]; tuKhoaTrang?: Record<string, { loi?: string; ds: string[] }> } | null;
+  if (!data) return loi("Chưa nạp tệp từ khoá");
+  // BỚT câu (anh 04/12/2026: "chỗ thêm bớt từ khoá"): bỏ câu khỏi mọi dòng của trang (Seed + Longtail) + khối từ khoá trang trên web
+  if (bo) {
+    const loc = (s: string) => s.split("\n").filter((x) => x.trim().toLowerCase() !== bo).join("\n");
+    for (const k of data.keHoach ?? []) if (k.trang === trang && k.tang === "Trang") { k.longtail = loc(k.longtail); k.loi = loc(k.loi); }
+    const t = data.tuKhoaTrang?.[trang]; if (t) t.ds = t.ds.filter((x) => x.toLowerCase() !== bo);
+    const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
+    if (error) return loi(`Không lưu được: ${error.message}`, 500);
+    revalidateTag("noi-dung", "max");
+    return NextResponse.json({ ok: true, bo: true });
+  }
+  const dong = (data.keHoach ?? []).find((k) => k.trang === trang && k.tang === "Trang");
+  if (!dong) return loi("Không thấy trang trong kế hoạch");
+  const co = new Set(dong.longtail.split("\n").map((x) => x.trim().toLowerCase()));
+  const moi = them.filter((x) => !co.has(x.toLowerCase()));
+  dong.longtail = [dong.longtail, ...moi].filter(Boolean).join("\n");
+  const tk = (data.tuKhoaTrang ??= {}); const t = (tk[trang] ??= { ds: [] });
+  t.ds = [...new Map([...t.ds, ...moi].map((x) => [x.toLowerCase(), x])).values()];
+  const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
+  if (error) return loi(`Không lưu được: ${error.message}`, 500);
+  if (moi.length) revalidateTag("noi-dung", "max");
+  return NextResponse.json({ ok: true, them: moi.length, longtail: dong.longtail });
 }

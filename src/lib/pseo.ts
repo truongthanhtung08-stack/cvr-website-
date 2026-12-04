@@ -6,7 +6,7 @@ import { normalizeVi, cungDuAn, DAC_DIEM as TRUONG_DAC_DIEM, type Filters } from
 import { choCuCua, newProvinceOf, oldNamesOf, phuongMoiCuaQuan } from "@/lib/locations";
 import { daCoDiaDanh, khiCoDiaDanh } from "@/lib/diaDanhNguon";
 import { tenPhuongChuan } from "@/lib/tenPhuongChuan";
-import { loiCuaTrang, loiChoCon, laLoiUuTien, phienBanTuKhoa, tuKhoaCuaTrang, tatCaTuKhoaTrang } from "@/lib/tuKhoaLoiStore";
+import { loiCuaTrang, loiChoCon, laLoiUuTien, phienBanTuKhoa, tuKhoaCuaTrang, tatCaTuKhoaTrang, titleTep } from "@/lib/tuKhoaLoiStore";
 import { giaMoiM2 } from "@/lib/chiSoGia";
 
 // ============================================================================
@@ -920,6 +920,7 @@ export function titleCongThuc(dk: DieuKien): string {
 
 /** Title đang chạy trên web: trang lõi tỉnh theo tieuDeKhuVuc (route /mua-ban|cho-thue/<tỉnh>), trang đang top giữ bản cũ, còn lại theo công thức. */
 export function titleGoogle(dk: DieuKien): string {
+  const tf = titleTep(duongDan(dk)); if (tf) return tf; // Title Google của tệp từ khoá (anh 04/12/2026)
   const laTinh = !dk.cat && !dk.thanhPho && !dk.phuong && !dk.giaDuoi && !dk.giaRe && !dk.dacDiem && !dk.phapLy && !dk.phongNgu && !dk.huong && !dk.duong && !dk.kiet;
   if (laTinh) return tieuDeKhuVuc(dk.muc, dk.tinh.name);
   return giuSoCu(duongDan(dk)) ? (dk.giaRe || dk.dacDiem ? tieuDe(dk) : `${tieuDe(dk)} ${thangHienTai()}`) : titleCongThuc(dk);

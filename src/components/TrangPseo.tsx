@@ -16,6 +16,7 @@ import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb
 import { getArticles } from "@/lib/contentDb";
 import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
 import { tieuDeGoogle } from "@/lib/thang";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";
 import { giaMoiM2 } from "@/lib/chiSoGia";
 
@@ -25,6 +26,8 @@ import { giaMoiM2 } from "@/lib/chiSoGia";
 // Khối: breadcrumb → H1 có tháng → thanh lọc + danh sách tin thật + bản đồ (ListingBrowser
 // đang chạy, chỉ nhận đúng tin khớp điều kiện) → liên kết nội bộ.
 // ============================================================================
+
+const QUA_BO_LOC = true;
 
 export async function metadataPseo(dk: DieuKien): Promise<Metadata> {
   const [tin, tinXet] = await Promise.all([getListings().catch(() => []), getTinXetTrang()]);
@@ -48,8 +51,9 @@ export async function metadataPseo(dk: DieuKien): Promise<Metadata> {
 export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   const [listings, articles, hetHan] = await Promise.all([getListings(), getArticles(), getListingsHetHan()]);
   if (dk.giaRe) danhDauGiaRe([...listings, ...hetHan]); // mốc trung bình trên cả bộ tin — cùng mốc với sitemap (pseo.ts)
-  const heading = dk.giaRe || dk.dacDiem ? tieuDe(dk) : `${tieuDe(dk)} ${thangHienTai()}`;
   const path = duongDan(dk);
+  // H1 = Title Google của tệp từ khoá (anh 04/12/2026: "Title Google và title trên web là 1"); không có → như cũ
+  const heading = titleTep(path) ?? (dk.giaRe || dk.dacDiem ? tieuDe(dk) : `${tieuDe(dk)} ${thangHienTai()}`);
   // MỌI TRANG pSEO MỘT CẤU TRÚC (anh 26/11/2026: "cả ngàn trang pSEO, không riêng giá rẻ"; "không trang nào mỏng"; giá rẻ là một trong
   // nhiều đặc điểm). Danh sách theo mức chính xác: ① đúng 100% câu của trang → ② cùng loại hình + nơi (bỏ đặc điểm / giá / phòng ngủ /
   // pháp lý / hướng) → ③ cùng loại hình cả tỉnh → ④ cùng mục đích cả tỉnh. Mỗi mức VIP → Basic → mới nhất (giá rẻ: rẻ → cao);
@@ -62,7 +66,9 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
     dk,
     { muc: dk.muc, tinh: dk.tinh, cat: dk.cat, phuong: dk.phuong, thanhPho: dk.thanhPho },
     { muc: dk.muc, tinh: dk.tinh, cat: dk.cat },
-    { muc: dk.muc, tinh: dk.tinh },
+    // ④ cả tỉnh mọi loại hình CHỈ cho trang Nhà đất (không loại hình). Trang có loại hình (Đất, Căn hộ, Nhà…) dừng ở ③ — không chen
+    // căn hộ / nhà vào trang đất (anh 04/12/2026: "chính xác → tương đối → theo loại hình, không thể đất mà chen căn hộ hay nhà vào")
+    ...(dk.cat ? [] : [{ muc: dk.muc, tinh: dk.tinh }]),
   ];
   const mucCua = (l: Listing) => { const i = MUC.findIndex((m) => khop(l, m)); return i < 0 ? 9 : i; };
   const theoMuc = (ds: Listing[], vip: boolean) => ds.map((l) => ({ l, m: mucCua(l) })).filter((x) => x.m < 9)
@@ -80,6 +86,8 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   // Trang ít tin (< 8 — dưới một dải thẻ): thêm "Bất động sản tương tự" dưới danh sách (anh 18/11/2026). Trang đang top / đóng băng giữ nguyên.
   // Trang đặc điểm: bộ lọc đã xếp sẵn tin liên quan trong danh sách → không thêm khối riêng (khỏi lặp tin).
   // HTML nhẹ như trang tin: 8 thẻ bỏ mô tả, "Xem thêm" tự nạp theo mã.
+  const phoBien = tuKhoaTrang(path, [...listings, ...hetHan]);
+  const daPhoBien = new Set(phoBien.map((t) => t.href).filter(Boolean));
   const tuongTu = !motCauTruc && !quaTuKhoa && items.length < 8 && !TRANG_TOP.has(path) && !TRANG_DONG_BANG.has(path) ? tinTuongTuTrang(listings, dk, items) : [];
   const tuongTuNhe = tuongTu.slice(0, 8).map(({ desc: _d, searchText: _s, ...the }) => the);
   return (
@@ -90,7 +98,9 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
         {/* Đường dẫn phân cấp: CHỈ cho Google (JSON-LD) — không hiện trên màn hình (chủ dự án 17/10/2026: dòng này nằm
             trên ô tìm làm rối; điện thoại đã có thanh "← Quay lại"). SEO không mất: Google đọc từ dữ liệu cấu trúc. */}
         <BreadcrumbJsonLd items={duongDanPhanCap(dk)} />
-        {motCauTruc ? (
+        {/* MỌI TRANG QUA BỘ LỌC WEB (anh 04/12/2026: "bấm vào link → theo bộ lọc → theo kết quả"): mở trang = bộ lọc đã chọn sẵn
+            theo Title (loại hình · khu vực · giá · đặc điểm) và kết quả đúng như khách tự chọn bộ lọc — không chen loại hình khác. */}
+        {!QUA_BO_LOC && motCauTruc ? (
           // giữ đúng thứ tự máy chủ đã xếp (mức chính xác · VIP → Basic → mới / rẻ · còn hạn rồi hết hạn)
           <ListingBrowser purpose={dk.muc} heading={heading} soLieu={soLieu} cauTim={cauTuKhoa(path)} items={goiNheTin(danhSach)} itemsHetHan={goiNheTin(danhSachHetHan)} sapXepDau="lien-quan" articles={goiNheBaiViet(articles)} />
         ) : (
@@ -113,8 +123,10 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
         {TRANG_GIU_THEM.has(path) && <GiaTheoNhomPseo g={giaTheoNhom(dk, items)} coTrangGia={trangGiaNhaDat(dk.tinh, [...listings, ...hetHan]).index} cu />}
         <GiaTheoNhomPseo g={giaTheoNhom(dk, items)} coTrangGia={trangGiaNhaDat(dk.tinh, [...listings, ...hetHan]).index} cu={TRANG_DONG_BANG.has(path)} id={TRANG_GIU_THEM.has(path) ? "gia-theo-khu-vuc" : undefined} />
         <HoiDapPseo hoiDap={hoiDapPseo(dk, items, TRANG_DONG_BANG.has(path))} />
-        <TuKhoaPhoBien loi={loiNhom(path) ?? tieuDe(dk)} ds={tuKhoaTrang(path, [...listings, ...hetHan])} />
-        <LienKetPseo nhom={lienKetCho(dk, [...listings, ...hetHan])} cau={tieuDe(dk)} kieuGoogle />
+        {/* KHỐI DƯỚI TRANG MỘT LOGIC (anh 04/12/2026): phổ biến = câu của chính trang (tệp từ khoá) · liên quan = trang khác, chữ liên kết =
+            ĐÚNG Title của trang đích (1 Title = 1 URL), không lặp trang đã có ở phổ biến / trang đang xem */}
+        <TuKhoaPhoBien loi={loiNhom(path) || heading} ds={phoBien} />
+        <LienKetPseo nhom={lienKetCho(dk, [...listings, ...hetHan]).map((g) => ({ ...g, links: g.links.filter((l) => l.href !== path && !daPhoBien.has(l.href)).map((l) => ({ ...l, nhan: titleTep(l.href) ?? l.nhan })) })).filter((g) => g.links.length)} cau={tieuDe(dk)} kieuGoogle />
       </main>
       <Footer />
     </>
