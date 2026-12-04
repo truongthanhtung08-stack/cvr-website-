@@ -136,13 +136,18 @@ export async function POST(req: Request) {
   // Tệp dạng cũ (không có dòng "Trang") → giữ bản đã nạp lần trước.
   const cuData = (cu?.[0]?.data ?? {}) as { tuKhoaTrang?: unknown };
   const dongTrang = kq.keHoach.filter((k) => k.tang === "Trang" && k.trang.startsWith("/"));
-  const tuKhoaTrang = dongTrang.length ? Object.fromEntries(dongTrang.map((k) => {
+  // Một URL có NHIỀU dòng trong tệp (mỗi dòng một nhóm câu) → GỘP câu mọi dòng của URL đó (04/12/2026: trước ghi đè, chỉ còn câu dòng cuối)
+  const gopTrang = new Map<string, { loi?: string; ds: Map<string, string>; title?: string }>();
+  for (const k of dongTrang) {
     const seed = k.loi.split("\n").map((x) => x.trim()).filter(Boolean), lt = k.longtail.split("\n").map((x) => x.trim()).filter(Boolean);
-    const ds = [...new Map([...seed, ...lt].map((x) => [x.toLowerCase(), x])).values()];
+    const g = gopTrang.get(k.trang) ?? { ds: new Map<string, string>() };
+    if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
+    for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
     // Title Google của tệp = tiêu đề trang trên web (anh 04/12/2026); trang đang top giữ tiêu đề cũ
-    const title = k.title && !giuSoCu(k.trang) ? k.title.replace(/\s+/g, " ").trim() : undefined;
-    return [k.trang, { loi: seed[0] ? seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1) : undefined, ds, ...(title ? { title } : {}) }];
-  })) : cuData.tuKhoaTrang ?? null;
+    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
+    gopTrang.set(k.trang, g);
+  }
+  const tuKhoaTrang = dongTrang.length ? Object.fromEntries([...gopTrang].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }])) : cuData.tuKhoaTrang ?? null;
   const data = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(), thuongHieu, tuKhoaTrang };
   const { error } = await admin.from("site_content").upsert({ key: "tu_khoa_loi", data });
   if (error) return loi(`Không lưu được: ${error.message}`, 500);
