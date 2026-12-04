@@ -6,14 +6,14 @@ import { Fragment, useEffect, useState } from "react";
 // → web tự đổi tiêu đề, H1, mô tả trang lõi + trang con, không cần Push. Luật đọc + luật an toàn: src/lib/tuKhoaLoiDoc.ts.
 type KetQua = { doi: { trang: string; cu: string; moi: string }[]; giu: string[]; soDong: number };
 type HienTai = KetQua & { tenTep?: string; capNhat?: string };
-type DongTheoDoi = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean; daIndex: boolean; xin: string | null;
+type DongTheoDoi = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean; daIndex: boolean; xin: string | null; ngayIndex?: string | null;
   loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string };
 type TheoDoi = { nguong: number; dong: DongTheoDoi[] };
 // MỘT BẢNG = ĐÚNG FILE (13/11/2026): lọc theo trạng thái thật trên web
 // Anh 21/11/2026: "link nào đã index, link mở chưa index, top — để có kế hoạch index hằng ngày" + trang thiếu tin để giao Cowork.
 // "Mở cho Google, chưa index" = danh sách xin index hằng ngày (trang đủ chuẩn, chưa xin). "Ít / không có tin" = giao Cowork lọc tin.
 const LOC = [
-  ["mo", "Chưa index"], ["da-index", "Đã index"], ["top", "Đang top"], ["it-tin", "Thiếu tin"], ["tat-ca", "Tất cả"],
+  ["chua-xin", "Chưa xin"], ["da-xin", "Đã xin"], ["da-index", "Đã index"], ["top", "Đang top"], ["it-tin", "Thiếu tin"], ["tat-ca", "Tất cả"],
 ] as const;
 type Loc = (typeof LOC)[number][0];
 const ngayVn = (s: string) => s.split("-").reverse().slice(0, 2).join("/");
@@ -42,6 +42,13 @@ export default function TuKhoaLoiPage() {
   const [hienTai, setHienTai] = useState<HienTai | null>(null);
   const [td, setTd] = useState<TheoDoi | null>(null);
   const [loc, setLoc] = useState<Loc>("tat-ca");
+  // ANH TỰ GHI trạng thái index từng URL ngay trên bảng (anh 04/12/2026: "tao là người làm việc đó") — một URL đổi thì mọi dòng cùng URL đổi
+  const ghiIndex = async (duong: string, kq: "" | "da-xin" | "da-co") => {
+    const r = await fetch("/api/admin/xin-index", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ duong, kq }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { alert(j.loi || "Không lưu được"); return; }
+    setTd((t) => t && { ...t, dong: t.dong.map((d) => (d.trang === duong ? { ...d, daIndex: j.daIndex, xin: j.xin, ngayIndex: j.ngayIndex } : d)) });
+  };
   const [muc, setMuc] = useState<"" | "ban" | "thue">("");
   const [tim, setTim] = useState("");
   const [kv, setKv] = useState(""); // 7 khu vực (cột A của file)
@@ -145,7 +152,7 @@ export default function TuKhoaLoiPage() {
         const gon8 = ds.some((d) => d.tang === "Trang");
         const thieuTin = (d: DongTheoDoi) => !d.trang || (d.thieu ?? []).some((t) => /thiếu \d+ tin/i.test(t));
         const thuoc = (d: DongTheoDoi, l: Loc) =>
-          l === "mo" ? !!d.trang && !d.daIndex && !thieuTin(d) : l === "da-index" ? d.daIndex : l === "top" ? !!d.top : l === "it-tin" ? thieuTin(d) : true;
+          l === "chua-xin" ? !!d.trang && !d.daIndex && !d.xin && !thieuTin(d) : l === "da-xin" ? !!d.trang && !d.daIndex && !!d.xin : l === "da-index" ? d.daIndex : l === "top" ? !!d.top : l === "it-tin" ? thieuTin(d) : true;
         const dem = (l: Loc) => ds.filter((d) => thuoc(d, l)).length;
         const hien = ds.filter((d) => thuoc(d, loc));
         const canLam = (d: DongTheoDoi) => {
@@ -189,14 +196,14 @@ export default function TuKhoaLoiPage() {
                 {gon8 && (
                   <colgroup>
                     <col className="w-[76px]" /><col className="w-[64px]" /><col className="w-[92px]" /><col /><col />
-                    <col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[44px]" /><col className="w-[44px]" />
+                    <col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[84px]" /><col className="w-[52px]" /><col className="w-[48px]" />
                   </colgroup>
                 )}
                 <thead>
                   <tr className="border-b border-cvr-line text-left text-xs text-cvr-muted">
                     {gon8 ? (<>
                       <th className="px-3 py-2.5">Tỉnh thành</th><th className="px-3 py-2.5">Mục đích</th><th className="px-3 py-2.5">Loại hình</th><th className="px-3 py-2.5">Seed</th><th className="px-3 py-2.5">Longtail</th>
-                      <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5 text-center">Đã index</th><th className="px-2 py-2.5 text-center">Chưa index</th>
+                      <th className="px-3 py-2.5">Title Google</th><th className="px-3 py-2.5">Trang / URL</th><th className="px-2 py-2.5">Trạng thái index</th><th className="px-2 py-2.5">Ngày</th><th className="px-2 py-2.5">Hạng</th>
                     </>) : (<>
                     <th className="py-2 pr-2">Khu vực</th><th className="py-2 pr-2">Câu · trang</th><th className="py-2 pr-2 text-right">Tin</th>
                     <th className="py-2 pr-2">Index</th><th className="py-2 pr-2">Hạng</th><th className="py-2">Cần làm</th>
@@ -207,7 +214,7 @@ export default function TuKhoaLoiPage() {
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
                     {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={9} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                      <tr className="bg-cvr-surface"><td colSpan={10} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       <td className="px-3 py-3 text-cvr-body">{d.khuVuc}</td>
@@ -223,8 +230,14 @@ export default function TuKhoaLoiPage() {
                       } : undefined} />{d.trang && <ThemCau trang={d.trang} xong={(lt) => setTd((x) => x && ({ ...x, dong: x.dong.map((y) => (y.trang === d.trang && y.tang === "Trang" ? { ...y, longtail: lt } : y)) }))} />}</td>
                       <td className="px-3 py-3 font-medium leading-snug text-cvr-ink">{d.title || d.tieuDeWeb}</td>
                       <td className="px-3 py-3 text-xs leading-snug [overflow-wrap:anywhere]">{d.trang ? <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline">{d.trang}</a> : <span className="text-cvr-faint">chưa có trang</span>}</td>
-                      <td className="px-2 py-3 text-center font-semibold text-emerald-700">{d.daIndex ? "x" : ""}</td>
-                      <td className="px-2 py-3 text-center font-semibold text-amber-700">{d.daIndex ? "" : "x"}</td>
+                      {/* 1 URL = 1 dòng: trạng thái index ghi theo URL, mọi câu trong dòng cùng trạng thái (anh 04/12/2026) — Chưa xin → Đã xin → Đã index */}
+                      <td className="px-2 py-3 text-xs font-semibold">{!d.trang ? <span className="text-cvr-faint">—</span> : (
+                        <select value={d.daIndex ? "da-co" : d.xin ? "da-xin" : ""} onChange={(e) => ghiIndex(d.trang, e.target.value as "" | "da-xin" | "da-co")}
+                          className={`w-full rounded border border-cvr-line bg-white px-1 py-1 text-xs font-semibold ${d.daIndex ? "text-emerald-700" : d.xin ? "text-amber-700" : "text-cvr-muted"}`}>
+                          <option value="">Chưa xin</option><option value="da-xin">Đã xin</option><option value="da-co">Đã index</option>
+                        </select>)}</td>
+                      <td className="px-2 py-3 text-xs tabular-nums text-cvr-body">{d.daIndex ? (d.ngayIndex ? ngayVn(d.ngayIndex) : "") : d.xin ? ngayVn(d.xin) : ""}</td>
+                      <td className="px-2 py-3 text-xs">{d.hang ? <span className={d.top ? "font-semibold text-emerald-700" : "text-cvr-body"}>{d.hang}</span> : <span className="text-cvr-faint">—</span>}</td>
                     </tr>
                     </Fragment>
                   ) : (

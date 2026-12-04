@@ -8,7 +8,7 @@ import daXinTuSo from "@/data/da-xin-index.json";
 export type Ghi = { ngay: string; kq: "da-xin" | "da-co" };
 export type GoogleDs = { ngay: string; ds: string[] };
 export type SoXinIndex = { trang: Record<string, Ghi>; google: GoogleDs | null };
-export type TrangThaiIndex = { daIndex: boolean; xin: string | null };
+export type TrangThaiIndex = { daIndex: boolean; xin: string | null; ngayIndex?: string | null };
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -41,5 +41,6 @@ export function trangThaiIndex(duong: string, so: SoXinIndex, googleSet: Set<str
   const cu = (daXinTuSo as Record<string, string>)[duong]
     ?? (duong.startsWith("/bat-dong-san/") ? (daXinTuSo as Record<string, string>)[`ma:${duong.slice(-8)}`] : undefined);
   const daIndex = googleSet.has(khoa(duong)) || (g?.kq === "da-co" && (!so.google || g.ngay >= so.google.ngay));
-  return { daIndex, xin: g?.ngay ?? cu ?? null };
+  const ngayIndex = !daIndex ? null : g?.kq === "da-co" ? g.ngay : so.google?.ngay ?? null;
+  return { daIndex, xin: g?.ngay ?? cu ?? null, ngayIndex };
 }

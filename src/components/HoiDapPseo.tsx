@@ -203,7 +203,7 @@ export function GiaTheoNhomPseo({ g, lienKet, coTrangGia = false, cu = false, id
 }
 
 export function hoiDapPseo(dk: DieuKien, tin: Listing[], cu = false): { q: string; a: string }[] {
-  if (tin.length < 3) return [];
+  if (!tin.length) return [];
   const thue = dk.muc === "thue";
   // CÂU HỎI THEO LỜI NGƯỜI MUA (chủ dự án 21/10/2026: bỏ kiểu ghép máy móc; bỏ hẳn câu "khu vực nào nhiều tin").
   const { mon, noi } = monNoi(dk);
@@ -235,6 +235,14 @@ export function hoiDapPseo(dk: DieuKien, tin: Listing[], cu = false): { q: strin
     ds.push({ q: `Giá ${thue ? "thuê " : ""}${mon} ${noi} theo khu vực?`, a: `${g.khuVucGia.slice(0, 5).map((k) => `${k.ten}: ${k.gia.replace(/\.$/, "").replace(/^Giá( thuê)? /, "")}`).join("; ")}.` });
   }
   if (g?.phanKhuc.length) ds.push({ q: `${mon.charAt(0).toUpperCase()}${mon.slice(1)} ${noi} có những mức giá nào?`, a: `${g.phanKhuc.map((p) => `${p.ten}: ${p.mo.replace(/\s*\(ví dụ:[^)]*\)/, "").replace(/\.$/, "").replace(/^Giá /, "")}`).join("; ")}.` });
+  // ≥ 5 câu cho AI Search (anh 04/12/2026): diện tích + pháp lý lấy thẳng từ tin của trang
+  if (dtAll.length) {
+    const a = Math.min(...dtAll), b = Math.max(...dtAll);
+    ds.push({ q: `Diện tích ${mon} ${noi} khoảng bao nhiêu m²?`, a: a === b ? `${soVi(a)} m².` : `Từ ${soVi(a)} đến ${soVi(b)} m².` });
+  }
+  const pl = new Map<string, number>();
+  for (const l of tin) { const p = l.phapLy?.trim(); if (p) pl.set(p, (pl.get(p) ?? 0) + 1); }
+  if (pl.size) ds.push({ q: `Pháp lý ${mon} ${noi} thế nào?`, a: `${[...pl].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([p, n]) => `${p}: ${n} tin`).join("; ")}.` });
   ds.push({ q: `Tra cứu, tìm tin ${mon} ${noi} ở đâu?`, a: `Trên Coastal Land (coastalland.vn), mục ${thue ? "Cho thuê" : "Mua bán"} ${dk.tinh.name}: tin có ảnh, giá, diện tích, vị trí trên bản đồ, cập nhật ${thangHienTai()}.` });
   return ds;
 }
