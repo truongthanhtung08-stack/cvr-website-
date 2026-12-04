@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { rentCategories, saleCategories } from "@/lib/categories";
 
 // ADMIN → TỪ KHOÁ LÕI (anh 09/11/2026): chỉnh HE-THONG-TU-KHOA.xlsx (sheet "Từ khoá lõi", cột "Lên web" = x) → lưu → tải lên đây
 // → web tự đổi tiêu đề, H1, mô tả trang lõi + trang con, không cần Push. Luật đọc + luật an toàn: src/lib/tuKhoaLoiDoc.ts.
@@ -75,6 +76,7 @@ export default function TuKhoaLoiPage() {
   const [nhap, setNhap] = useState<Nhap | null>(null);
   const [coSua, setCoSua] = useState(false); // vừa sửa trên bảng, chưa tải lại danh sách thay đổi
   const [themTrang, setThemTrang] = useState(false);
+  const [themNhom, setThemNhom] = useState<string | null>(null); // "+ Thêm trang" ngay tại nhóm Tỉnh · Loại hình của bảng
   // sửa một dòng trong bảng (theo URL) ngay trên màn hình sau khi nháp lưu xong
   const doiDong = (trang: string, f: (d: DongTheoDoi) => DongTheoDoi | null) => {
     setCoSua(true);
@@ -262,7 +264,9 @@ export default function TuKhoaLoiPage() {
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
                     {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={4} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}</td></tr>
+                      <tr className="bg-cvr-surface"><td colSpan={4} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}
+                        <button type="button" onClick={() => setThemNhom((x) => x === `${i}` ? null : `${i}`)} className="ml-3 rounded border border-cvr-line bg-white px-2 py-0.5 text-xs font-semibold text-cvr-ink">+ Thêm trang vào nhóm này</button>
+                        {themNhom === `${i}` && <ThemTrang mau={{ tinh: d.khuVuc ?? "", trang: d.trang, muc: d.mucTen ?? "" }} xong={() => { setThemNhom(null); napHienTai(); }} />}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       {/* Tỉnh thành · Mục đích · Loại hình sửa tại chỗ (vào bản nháp) */}
@@ -362,31 +366,84 @@ function DanDaIndex({ xong }: { xong: () => void }) {
 }
 
 // Thêm trang mới vào kế hoạch (vào bản nháp): Tỉnh thành · Mục đích · Loại hình · Seed · Longtail · Title Google · URL
-function ThemTrang({ xong }: { xong: () => void }) {
-  const [v, setV] = useState({ khuVuc: "", muc: "Mua bán", loaiHinh: "", seed: "", longtail: "", title: "", url: "" });
+// THÊM TRANG ĐÚNG VỊ TRÍ (anh 04/12/2026: "thêm trang, URL, Title Google … vào đúng vị trí, không nhảy lung tung, đúng địa điểm, loại hình"):
+// URL DỰNG từ Mục đích → Loại hình → Tỉnh → Nơi (thành phố / phường / dự án) hoặc Đặc điểm — đúng cấu trúc trang web; máy chủ mở thử URL
+// trước khi nhận (404 = sai cấu trúc → không thêm). Vẫn sửa tay được URL; mọi URL đều qua bước kiểm.
+const TINH_8 = ["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Đắk Lắk", "Lâm Đồng", "Quảng Trị", "Quảng Ngãi"];
+const slugVi = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const DAC_DIEM_CHON: Record<"ban" | "thue", [string, string][]> = {
+  ban: [["gia-re", "giá rẻ"], ["gia-tot", "giá tốt"], ["gan-bien", "gần biển"], ["ven-bien", "ven biển"], ["view-bien", "view biển"], ["view-song-han", "view sông Hàn"],
+    ["chinh-chu", "chính chủ"], ["full-noi-that", "full nội thất"], ["co-ho-boi", "có hồ bơi"], ["mini", "mini"], ["studio", "studio"],
+    ["gia-duoi-1-ty", "dưới 1 tỷ"], ["gia-duoi-2-ty", "dưới 2 tỷ"], ["gia-duoi-3-ty", "dưới 3 tỷ"], ["gia-duoi-5-ty", "dưới 5 tỷ"], ["gia-duoi-10-ty", "dưới 10 tỷ"],
+    ["so-do-so-hong", "sổ đỏ / sổ hồng"], ["1-phong-ngu", "1 phòng ngủ"], ["2-phong-ngu", "2 phòng ngủ"], ["3-phong-ngu", "3 phòng ngủ"]],
+  thue: [["gia-re", "giá rẻ"], ["gia-tot", "giá tốt"], ["gan-bien", "gần biển"], ["ven-bien", "ven biển"], ["view-bien", "view biển"], ["view-song-han", "view sông Hàn"],
+    ["nguyen-can", "nguyên căn"], ["chinh-chu", "chính chủ"], ["full-noi-that", "full nội thất"], ["co-ho-boi", "có hồ bơi"], ["mini", "mini"], ["studio", "studio"],
+    ["gia-duoi-3-trieu", "dưới 3 triệu"], ["gia-duoi-5-trieu", "dưới 5 triệu"], ["gia-duoi-10-trieu", "dưới 10 triệu"], ["gia-duoi-20-trieu", "dưới 20 triệu"],
+    ["1-phong-ngu", "1 phòng ngủ"], ["2-phong-ngu", "2 phòng ngủ"], ["3-phong-ngu", "3 phòng ngủ"]],
+};
+function ThemTrang({ xong, mau }: { xong: () => void; mau?: { tinh: string; trang: string; muc: string } }) {
+  // Thêm tại nhóm có sẵn: Mục đích · Loại hình · Tỉnh điền sẵn theo dòng đầu nhóm (loại hình lấy từ URL dòng đó)
+  const [v, setV] = useState(() => {
+    const thue = mau ? mau.trang.startsWith("/cho-thue") || /thuê/i.test(mau.muc) : false;
+    const seg = mau?.trang.split("/")[2] ?? "";
+    const loai = (thue ? rentCategories : saleCategories).some((c) => c.slug === seg) ? seg : "";
+    const tinh = TINH_8.find((t) => mau && slugVi(t) === slugVi(mau.tinh)) ?? "Đà Nẵng";
+    return { muc: thue ? "Cho thuê" : "Mua bán", loai, tinh, noi: "", dd: "", title: "", seed: "", longtail: "" };
+  });
+  const [urlTay, setUrlTay] = useState<string | null>(null);
+  const [kq, setKq] = useState<{ ok?: boolean; tt?: string; nhan?: string } | null>(null);
   const [dang, setDang] = useState(false);
-  const o = (k: keyof typeof v, nhan: string, dai?: boolean) => (
-    <label className={`block text-xs text-cvr-muted ${dai ? "sm:col-span-2" : ""}`}>{nhan}
-      {dai ? <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={3} placeholder="Mỗi dòng một câu" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
-        : <input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />}
-    </label>
-  );
+  const m: "ban" | "thue" = v.muc === "Cho thuê" ? "thue" : "ban";
+  const ds = m === "thue" ? rentCategories : saleCategories;
+  const cat = ds.find((c) => c.slug === v.loai);
+  const urlDung = ["", m === "thue" ? "cho-thue" : "mua-ban", v.loai, slugVi(v.tinh), slugVi(v.noi), v.dd].filter((x, i) => i === 0 || x).join("/");
+  const url = urlTay ?? urlDung;
+  const dat = (k: keyof typeof v, x: string) => { setV({ ...v, [k]: x }); setUrlTay(null); setKq(null); };
+  // Có loại hình: chỉ một đuôi sau tỉnh (nơi HOẶC đặc điểm) — đúng cấu trúc web; không loại hình: thành phố + đặc điểm được
+  const haiDuoi = !!(v.loai && v.noi && v.dd);
+  const kiem = async (u = url) => { const j = await (await fetch("/api/admin/tu-khoa-loi?kiem=" + encodeURIComponent(u))).json().catch(() => ({ ok: true, nhan: "Chưa kiểm được" })); setKq(j); return j; };
   const gui = async () => {
-    if (!v.url.trim() || !v.title.trim()) { alert("Cần Title Google và URL"); return; }
-    setDang(true); const j = await vaNhap({ themDong: v }); setDang(false);
+    if (!v.title.trim()) { alert("Cần Title Google"); return; }
+    if (haiDuoi) { alert("Đã chọn Loại hình thì chỉ chọn MỘT: Nơi hoặc Đặc điểm"); return; }
+    setDang(true);
+    const k = await kiem();
+    if (!k.ok) { setDang(false); return; }
+    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: cat?.label ?? "", title: v.title, url, seed: v.seed, longtail: v.longtail } });
+    setDang(false);
     if (j.ok) xong();
   };
+  const chon = (k: keyof typeof v, nhan: string, cacMuc: [string, string][]) => (
+    <label className="block text-xs text-cvr-muted">{nhan}
+      <select value={v[k]} onChange={(e) => dat(k, e.target.value)} className="mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink">
+        {cacMuc.map(([gt, ten]) => <option key={gt} value={gt}>{ten}</option>)}
+      </select>
+    </label>
+  );
+  const o = (k: "title" | "seed" | "longtail", nhan: string) => (
+    <label className="block text-xs text-cvr-muted sm:col-span-2">{nhan}
+      <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={k === "title" ? 2 : 3} placeholder={k === "title" ? "Nguyên văn Title Google" : "Mỗi dòng một câu"} className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
+    </label>
+  );
   return (
-    <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-4">
-      {o("khuVuc", "Tỉnh thành")}
-      <label className="block text-xs text-cvr-muted">Mục đích
-        <select value={v.muc} onChange={(e) => setV({ ...v, muc: e.target.value })} className="mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink">
-          {["Mua bán", "Cho thuê", "Dự án", "Thị trường", "Tin tức"].map((x) => <option key={x}>{x}</option>)}
-        </select>
+    <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-5">
+      {chon("muc", "1. Mục đích", [["Mua bán", "Mua bán"], ["Cho thuê", "Cho thuê"]])}
+      {chon("loai", "2. Loại hình", [["", "— Tất cả loại hình —"], ...ds.map((c) => [c.slug, c.label] as [string, string])])}
+      {chon("tinh", "3. Tỉnh thành", TINH_8.map((t) => [t, t] as [string, string]))}
+      <label className="block text-xs text-cvr-muted">4. Nơi (thành phố / phường / dự án)
+        <input value={v.noi} onChange={(e) => dat("noi", e.target.value)} placeholder="vd Nha Trang, Hòa Xuân, Sun Cosmo" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
       </label>
-      {o("loaiHinh", "Loại hình")}{o("url", "URL (vd /mua-ban/da-nang/gia-re)")}
-      {o("title", "Title Google", true)}{o("seed", "Seed", true)}{o("longtail", "Longtail", true)}
-      <div className="flex items-end sm:col-span-1"><button type="button" disabled={dang} onClick={gui} className="w-full rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Thêm vào bản nháp</button></div>
+      {chon("dd", "5. Đặc điểm", [["", "— Không —"], ...DAC_DIEM_CHON[m]])}
+      <label className="block text-xs text-cvr-muted sm:col-span-5">URL (tự dựng theo 1–5; sửa tay được)
+        <div className="mt-1 flex gap-2">
+          <input value={url} onChange={(e) => { setUrlTay(e.target.value); setKq(null); }} className="w-full rounded-lg border border-cvr-line px-2 py-1.5 font-mono text-sm text-cvr-ink" />
+          <button type="button" onClick={() => kiem()} className="shrink-0 rounded-lg border border-cvr-line bg-white px-3 text-sm font-semibold text-cvr-ink">Kiểm URL</button>
+          <a href={url} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg border border-cvr-line bg-white px-3 py-1.5 text-sm text-cvr-ink">Mở</a>
+        </div>
+        {haiDuoi && <span className="mt-1 block text-red-700">Đã chọn Loại hình thì chỉ chọn MỘT: Nơi hoặc Đặc điểm</span>}
+        {kq && <span className={`mt-1 block ${kq.ok === false ? "text-red-700" : kq.tt === "cha" ? "text-amber-700" : "text-green-700"}`}>{kq.nhan}</span>}
+      </label>
+      {o("title", "Title Google")}{o("seed", "Seed")}{o("longtail", "Longtail")}
+      <div className="flex items-end sm:col-span-5"><button type="button" disabled={dang || haiDuoi} onClick={gui} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{dang ? "Đang kiểm URL…" : "Thêm vào bản nháp"}</button></div>
     </div>
   );
 }

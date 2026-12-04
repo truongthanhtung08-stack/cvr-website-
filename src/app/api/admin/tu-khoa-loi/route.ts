@@ -143,9 +143,27 @@ function soSanh(web: BanTK | null, nhap: BanTK) {
   return { ds, loiDoi };
 }
 
-export async function GET() {
+// KIỂM URL TRÊN WEB (anh 04/12/2026: "thêm trang, URL … vào đúng vị trí, không nhảy lung tung"): mở chính URL đó trên web (không theo chuyển hướng)
+//   200 → trang có · 307/308/301 → URL đúng cấu trúc nhưng chưa có tin, khách tạm sang trang cha · 404 → URL SAI cấu trúc web, không cho thêm.
+async function kiemDuong(goc: string, duong: string) {
+  try {
+    const r = await fetch(new URL(duong, goc), { redirect: "manual", cache: "no-store" });
+    const ve = r.headers.get("location");
+    if (r.status === 200) return { ok: true, tt: "co", nhan: "Trang có trên web" };
+    if (ve && r.status >= 300 && r.status < 400) {
+      const cha = new URL(ve, goc).pathname;
+      return { ok: true, tt: "cha", cha, nhan: `Đúng cấu trúc, chưa có tin khớp → khách tạm sang ${cha}; có tin là trang tự hiện` };
+    }
+    if (r.status >= 500) return { ok: true, tt: "?", nhan: "Chưa kiểm được URL (máy chủ bận)" };
+    return { ok: false, tt: "sai", nhan: "URL sai cấu trúc web (404) — chọn lại Mục đích / Loại hình / Tỉnh / Nơi / Đặc điểm" };
+  } catch { return { ok: true, tt: "?", nhan: "Chưa kiểm được URL" }; }
+}
+
+export async function GET(req: Request) {
   const { admin, err } = await chiAdmin();
   if (err) return err;
+  const kiem = new URL(req.url).searchParams.get("kiem");
+  if (kiem) return NextResponse.json(await kiemDuong(new URL(req.url).origin, kiem.trim().replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "").replace(/\/+$/, "") || "/"));
   const [web, nhap] = await Promise.all([docBan(admin, KHOA), docBan(admin, KHOA_NHAP)]);
   const dang = nhap ?? web;
   const { keHoach, ...gon } = web ?? {};
@@ -226,8 +244,16 @@ export async function PATCH(req: Request) {
     const t = b.themDong, url = chuanUrl(String(t.url ?? ""));
     if (!url.startsWith("/") || url === "/") return loi("URL phải bắt đầu bằng /");
     if (kh.some((k) => k.trang === url && k.tang === "Trang")) return loi("URL này đã có trong kế hoạch");
+    const kq = await kiemDuong(new URL(req.url).origin, url);
+    if (!kq.ok) return loi(kq.nhan);
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
-    kh.push({ khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
+    // Đặt dòng mới NGAY SAU dòng cùng Tỉnh + Mục đích + Loại hình (không có thì cùng Tỉnh + Mục đích, rồi cùng Tỉnh) — đúng chỗ trong bảng
+    const kv = String(t.khuVuc ?? "").trim(), lh = String(t.loaiHinh ?? "").trim(), mm = /thuê/i.test(md) ? "thue" : "ban";
+    const sauCung = (dk: (k: DongKeHoach) => boolean) => { for (let i = kh.length - 1; i >= 0; i--) if (dk(kh[i])) return i + 1; return -1; };
+    let viTri = sauCung((k) => k.khuVuc === kv && k.muc === mm && k.loaiHinh === lh);
+    if (viTri < 0) viTri = sauCung((k) => k.khuVuc === kv && k.muc === mm);
+    if (viTri < 0) viTri = sauCung((k) => k.khuVuc === kv);
+    kh.splice(viTri < 0 ? kh.length : viTri, 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
       noi: String(t.khuVuc ?? "").trim(), loi: tachCau(String(t.seed ?? "")).join("\n"), longtail: tachCau(String(t.longtail ?? "").replace(/;/g, "\n")).join("\n"),
       dacDiem: "", nhom: "", google: 0, soTin: 0, title: String(t.title ?? "").trim(), trang: url, xin: "", chon: true });
     return ghi({ them: true });
@@ -240,6 +266,7 @@ export async function PATCH(req: Request) {
       const moi = chuanUrl(s.url);
       if (!moi.startsWith("/") || moi === "/") return loi("URL phải bắt đầu bằng /");
       if (moi !== trang && kh.some((k) => k.trang === moi && k.tang === "Trang")) return loi("URL mới đã có ở dòng khác — một URL một trang");
+      if (moi !== trang) { const kq = await kiemDuong(new URL(req.url).origin, moi); if (!kq.ok) return loi(kq.nhan); }
       for (const k of dongCua) k.trang = moi;
     }
     if (s.title !== undefined) { dongCua[0].title = s.title.replace(/\s+/g, " ").trim(); for (const k of dongCua.slice(1)) k.title = ""; }

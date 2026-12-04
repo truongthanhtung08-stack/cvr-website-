@@ -1,7 +1,7 @@
 import { provincesNew } from "@/lib/provincesNew";
 import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
-import { trangChaChuaCoTin, khop, duongDan, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
+import { trangChaChuaCoTin, khop, duongDan, danhDauGiaRe, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 
 // Chỉ dùng ở máy chủ (route pSEO): bảng phường/xã 34 tỉnh nặng, không đưa vào mã trình duyệt.
@@ -25,6 +25,7 @@ export async function trangChaNeuRong(dk: DieuKien): Promise<string | null> {
   if (TRANG_TOP.has(duong)) return null;
   const [con, het] = await Promise.all([getListings().catch(() => []), getListingsHetHan().catch(() => [])]);
   if (!con.length && !het.length) return null; // mất kết nối CSDL: không chuyển nhầm
+  if (dk.giaRe) danhDauGiaRe([...con, ...het]); // giá rẻ = dưới trung bình — phải tính mốc trước khi đếm (cùng mốc trang TrangPseo)
   if ([...con, ...het].some((l) => khop(l, dk))) return null;
   const p = duong.split("/").filter(Boolean);
   if (p.length <= 2) return null;
