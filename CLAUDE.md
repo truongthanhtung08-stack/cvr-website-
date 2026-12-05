@@ -56,6 +56,14 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 
 ---
 
+## ⭐ LỘ TRÌNH SỬA TỪ KHOÁ → WEB → GOOGLE (anh chốt 05/12/2026: "tạo, sửa, thêm bớt URL, Trang, Từ khoá, Title — nạp lên web để Google cập nhật nhanh nhất")
+1. Admin → Từ khoá lõi: nạp tệp hoặc sửa tay (Title · URL · Seed · Longtail · thêm / xoá trang · nhóm mới) → mọi sửa vào BẢN NHÁP.
+2. Bấm "Duyệt — đưa lên web": trang đổi NGAY (revalidate expire 0), Title = H1 = đúng chữ Admin; trang đổi / mới / bỏ được ghi ngày (tuKhoaTrang[url].ngay)
+   → sitemap khai lastmod = ngày đó (sitemap.ts) + báo IndexNow (Bing). Admin báo "N trang cập nhật ngày mới trong sitemap".
+3. URL chưa có tin → tạm về trang LOẠI HÌNH CHA cùng tỉnh (cayLoaiHinh), cha cũng chưa có → trang tỉnh; có tin là trang tự hiện (trangCha.ts).
+4. Google: ANH tự xin index trong Search Console (Claude CẤM xin) — ưu tiên trang vừa sửa có lượng traffic / hiển thị cao; ghi trạng thái trên Admin.
+5. Trang top (giuSoCu / TRANG_TOP) giữ Title cũ — Admin hiện chữ vàng "Web đang: …".
+
 ## ⏳ BÀN GIAO SEO 04/12/2026 (phiên 80cc6779, anh: "bàn giao")
 **Luật anh chốt 04/12 (đọc, đừng hỏi lại):** ① Title Google / H1 / tiêu đề trang = NGUYÊN VĂN cột Title tệp `Keyword Stats 2026-11-29 at 11_19_35_1.xlsx`
 (8 sheet tỉnh), mỗi URL một Title, đúng URL tệp ghi — không tự bỏ / thêm chữ ("lựa chọn cái gì", "đưa hết vào như file") · ② mọi loại hình có CẢ câu
