@@ -316,7 +316,7 @@ export async function PATCH(req: Request) {
     for (const k of dongCua) { k.longtail = loc(k.longtail); k.loi = loc(k.loi); }
     return ghi({ bo: true });
   }
-  const them = String(b.them ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
+  const them = String(b.them ?? "").split(/[\r\n;\t]+/).map((x) => x.trim()).filter(Boolean);
   if (!them.length) return loi("Thiếu câu");
   const co = new Set(dongCua.flatMap((k) => [...tachCau(k.longtail), ...tachCau(k.loi)]).map((x) => x.toLowerCase()));
   // không giới hạn số câu (anh 05/12/2026); câu trùng — với câu đã có hoặc trong cùng lần dán — chỉ giữ một

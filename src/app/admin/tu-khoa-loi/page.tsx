@@ -339,11 +339,14 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
   };
   return (
     // Ô nhiều dòng (anh 05/12/2026: "thêm nhiều câu Seed, Longtail một lần"): dán nhiều dòng là giữ nguyên từng dòng, mỗi dòng một câu;
-    // Enter = thêm, Shift+Enter = xuống dòng. Máy chủ tách theo dòng / dấu ";".
-    <textarea value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); gui(); } }}
-      rows={Math.min(8, Math.max(1, v.split("\n").length))}
-      placeholder={nhom === "seed" ? "+ Thêm Seed — dán nhiều dòng được (Enter)" : "+ Thêm Longtail — dán nhiều dòng được (Enter)"} disabled={dang}
-      className="mt-2 block w-full resize-y rounded-md border border-dashed border-cvr-line px-2 py-1 text-xs placeholder:text-cvr-faint focus:border-cvr-ink focus:outline-none" />
+    // Enter = xuống dòng (gõ nhiều câu), bấm nút "Thêm" hoặc Ctrl+Enter = thêm hết. Máy chủ tách theo dòng / ";" / ô Excel.
+    <div className="mt-2">
+      <textarea value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); gui(); } }}
+        rows={Math.min(8, Math.max(1, v.split("\n").length))}
+        placeholder={nhom === "seed" ? "+ Thêm Seed — mỗi dòng một câu" : "+ Thêm Longtail — mỗi dòng một câu"} disabled={dang}
+        className="block w-full resize-y rounded-md border border-dashed border-cvr-line px-2 py-1 text-xs placeholder:text-cvr-faint focus:border-cvr-ink focus:outline-none" />
+      {v.trim() && <button type="button" onClick={gui} disabled={dang} className="mt-1 rounded bg-cvr-ink px-2 py-0.5 text-xs font-semibold text-white">{dang ? "Đang thêm…" : `Thêm ${v.split(/[\r\n;\t]+/).filter((x) => x.trim()).length} câu`}</button>}
+    </div>
   );
 }
 
