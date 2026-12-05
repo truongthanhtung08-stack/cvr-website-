@@ -88,7 +88,7 @@ export default function TuKhoaLoiPage() {
     const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
     setDangGui(false);
     if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); return; }
-    setBao({ xong: lenWeb ? "Đã đưa lên web." : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
+    setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap.` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
   };
 
   const napHienTai = () =>

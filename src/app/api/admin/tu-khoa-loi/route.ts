@@ -6,6 +6,7 @@ import { docBangTuKhoaLoi, docThuongHieu, type DongKeHoach } from "@/lib/tuKhoaL
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, giuSoCu } from "@/lib/pseo";
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
+import { baoIndexNow } from "@/lib/indexNow";
 
 // ============================================================================
 // TỪ KHOÁ LÕI — API CHỈ DÀNH CHO ADMIN (anh 09/11/2026: "chỉnh bảng – lưu – tải lên là web tự cập nhật")
@@ -105,7 +106,7 @@ async function theoDoi(admin: NonNullable<ReturnType<typeof createAdminClient>>,
 // sửa Title · URL, thêm / xoá trang đều ghi vào bản nháp site_content "tu_khoa_loi_nhap" (web KHÔNG đọc khoá này). Bấm "Duyệt — đưa
 // lên web" mới chép sang "tu_khoa_loi" (web đọc trang + tuKhoaTrang) và làm mới nội dung MỘT lần.
 type BanTK = { trang?: Record<string, unknown>; doi?: unknown[]; giu?: string[]; soDong?: number; keHoach?: DongKeHoach[]; tenTep?: string; capNhat?: string;
-  thuongHieu?: unknown; tuKhoaTrang?: Record<string, { loi?: string; ds: string[]; title?: string }> | null };
+  thuongHieu?: unknown; tuKhoaTrang?: Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string }> | null };
 const KHOA = "tu_khoa_loi", KHOA_NHAP = "tu_khoa_loi_nhap";
 async function docBan(admin: NonNullable<ReturnType<typeof createAdminClient>>, key: string): Promise<BanTK | null> {
   const { data } = await admin.from("site_content").select("data").eq("key", key).limit(1);
@@ -181,7 +182,18 @@ export async function POST(req: Request) {
     const nhap = await docBan(admin, KHOA_NHAP);
     if (!nhap) return loi("Không có bản nháp");
     const web = await docBan(admin, KHOA);
-    const data = { ...nhap, thuongHieu: nhap.thuongHieu ?? web?.thuongHieu ?? null, tuKhoaTrang: dungTuKhoaTrang(nhap.keHoach ?? []), capNhat: new Date().toISOString() };
+    // NGÀY SỬA THEO TRANG (anh 05/12/2026: "cập nhật, bổ sung thường xuyên → sitemap phải nhật để Google cập nhật nhanh"): trang đổi Title /
+    // Seed / Longtail hoặc trang mới → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
+    const nay = new Date().toISOString(), cu = web?.tuKhoaTrang ?? {}, doi: string[] = [];
+    const tuKhoaTrang: Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string }> = dungTuKhoaTrang(nhap.keHoach ?? []);
+    for (const [t, x] of Object.entries(tuKhoaTrang)) {
+      const y = cu[t];
+      const giong = !!y && (y.title ?? "") === (x.title ?? "") && (y.loi ?? "") === (x.loi ?? "") && JSON.stringify(y.ds) === JSON.stringify(x.ds);
+      x.ngay = giong ? y.ngay : nay;
+      if (!giong) doi.push(t);
+    }
+    for (const t of Object.keys(cu)) if (!tuKhoaTrang[t]) doi.push(t); // trang anh bỏ khỏi bảng: chữ trang về mặc định — cũng báo IndexNow
+    const data = { ...nhap, thuongHieu: nhap.thuongHieu ?? web?.thuongHieu ?? null, tuKhoaTrang, capNhat: nay };
     const { error } = await admin.from("site_content").upsert({ key: KHOA, data });
     if (error) return loi(`Không lưu được: ${error.message}`, 500);
     await admin.from("site_content").delete().eq("key", KHOA_NHAP);
@@ -189,7 +201,8 @@ export async function POST(req: Request) {
     // Title cũ. Hết hạn ngay → lượt kế tiếp nhận bản mới. Chỉ chạy khi anh bấm Duyệt (vài lần/ngày) — chi phí như trước.
     revalidateTag("noi-dung", { expire: 0 });
     revalidateTag("listings", { expire: 0 });
-    return NextResponse.json({ ok: true, duyet: true });
+    await baoIndexNow(doi); // Bing và các máy tham gia IndexNow; Google đọc lastmod sitemap
+    return NextResponse.json({ ok: true, duyet: true, doi: doi.length });
   }
   if (q.get("boNhap")) {
     await admin.from("site_content").delete().eq("key", KHOA_NHAP);

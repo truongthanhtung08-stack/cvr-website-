@@ -10,6 +10,7 @@ import { banGocCua, tinDatChuan, trangIndex } from "@/lib/pseo";
 import { NGUONG_INDEX_CDT, nhomChuDauTu } from "@/lib/chuDauTu";
 import { duongDanTin } from "@/lib/duongDanTin";
 import { dauThang } from "@/lib/thang";
+import { ngaySuaTuKhoa } from "@/lib/tuKhoaLoiStore";
 import { soVungDiemTin } from "@/components/TrangDiemTin";
 
 // TỰ LÀM MỚI MỖI GIỜ. Trước đây để `force-static` (di sản thời GitHub Pages):
@@ -210,5 +211,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Bỏ qua — giữ nguyên các trang tĩnh.
   }
 
-  return [...staticRoutes, ...infoRoutes, ...categoryRoutes, ...toolRoutes, ...dynamic];
+  // Trang anh vừa sửa Title / Seed / Longtail trên Admin → Từ khoá lõi rồi Duyệt: lastmod = ngày Duyệt (nếu muộn hơn) để Google đọc lại sớm
+  // (anh 05/12/2026). Trang không sửa giữ ngày như cũ.
+  return [...staticRoutes, ...infoRoutes, ...categoryRoutes, ...toolRoutes, ...dynamic].map((e) => {
+    const sua = ngaySuaTuKhoa(e.url.slice(SITE.length) || "/");
+    const cu = e.lastModified ? new Date(e.lastModified).getTime() : 0;
+    return sua > cu ? { ...e, lastModified: new Date(sua) } : e;
+  });
 }

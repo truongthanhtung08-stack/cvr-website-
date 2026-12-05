@@ -17,7 +17,7 @@ export const laLoiUuTien = (duong: string): boolean => !!bang[duong]?.uuTien;
 // TỪ KHOÁ THEO TRANG (anh 03/12/2026: "sau này bổ sung cũng chỉ là bổ sung từ khoá"): Admin → Từ khoá lõi nạp tệp có sheet "Kế hoạch"
 // (Tỉnh thành · Mục đích · Seed · Longtail · Title Google · Trang / URL) → site_content tu_khoa_loi.tuKhoaTrang = { đường dẫn: [Seed…, Longtail…] }
 // → khối "Tìm kiếm phổ biến" đọc ở đây. Khoá = TRANG ĐÍCH logic (vd phường); trang đích chưa mở (chưa có tin) thì từ khoá hiện ở trang cha gần nhất đang mở — pseo.trangGom. Chưa nạp → pseo.ts dùng bản src/data/nhom-tu-khoa.json. Không cần Push.
-type TuTrang = Record<string, { loi?: string; ds: string[]; title?: string }>;
+type TuTrang = Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string }>;
 let tuTrang: TuTrang | null = null;
 export function datTuKhoaTrang(t: TuTrang) { if (JSON.stringify(t) !== JSON.stringify(tuTrang)) { tuTrang = t; phienBan++; } }
 export const tatCaTuKhoaTrang = (): [string, { loi?: string; ds: string[] }][] => (tuTrang ? Object.entries(tuTrang) : []);
@@ -25,3 +25,5 @@ export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];
 // TITLE GOOGLE = TIÊU ĐỀ TRANG (anh 04/12/2026: "Title Google và title trên web là 1"): cột "Title Google" của sheet "Kế hoạch" là <title> + H1
 // của đúng URL đó. Trang đang top không mang (route Admin bỏ khi nạp — giuSoCu). Chưa nạp / không có → web giữ công thức cũ.
 export const titleTep = (duong: string): string | undefined => tuTrang?.[duong]?.title || undefined;
+// Ngày anh DUYỆT lần sửa gần nhất của trang (Title · Seed · Longtail · trang mới) — sitemap khai làm lastmod để Google đọc lại sớm (05/12/2026)
+export const ngaySuaTuKhoa = (duong: string): number => { const t = Date.parse(tuTrang?.[duong]?.ngay ?? ""); return Number.isNaN(t) ? 0 : t; };
