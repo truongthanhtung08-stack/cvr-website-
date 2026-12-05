@@ -112,7 +112,7 @@ async function docBan(admin: NonNullable<ReturnType<typeof createAdminClient>>, 
   const { data } = await admin.from("site_content").select("data").eq("key", key).limit(1);
   return (data?.[0]?.data ?? null) as BanTK | null;
 }
-const tachCau = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+const tachCau = (s?: string | null) => String(s ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
 // Từ khoá theo trang dựng từ dòng "Trang" của kế hoạch — một URL nhiều dòng thì GỘP câu (04/12/2026); Title Google = tiêu đề trang, trang đang top giữ tiêu đề cũ
 function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
   const gop = new Map<string, { loi?: string; ds: Map<string, string>; title?: string }>();
@@ -312,7 +312,7 @@ export async function PATCH(req: Request) {
   }
   const bo = String(b.bo ?? "").trim().toLowerCase();
   if (bo) {
-    const loc = (x: string) => x.split("\n").filter((y) => y.trim().toLowerCase() !== bo).join("\n");
+    const loc = (x?: string | null) => String(x ?? "").split("\n").filter((y) => y.trim().toLowerCase() !== bo).join("\n");
     for (const k of dongCua) { k.longtail = loc(k.longtail); k.loi = loc(k.loi); }
     return ghi({ bo: true });
   }
