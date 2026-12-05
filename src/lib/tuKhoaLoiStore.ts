@@ -25,5 +25,5 @@ export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];
 // TITLE GOOGLE = TIÊU ĐỀ TRANG (anh 04/12/2026: "Title Google và title trên web là 1"): cột "Title Google" của sheet "Kế hoạch" là <title> + H1
 // của đúng URL đó. Trang đang top không mang (route Admin bỏ khi nạp — giuSoCu). Chưa nạp / không có → web giữ công thức cũ.
 export const titleTep = (duong: string): string | undefined => tuTrang?.[duong]?.title || undefined;
-// Ngày anh DUYỆT lần sửa gần nhất của trang (Title · Seed · Longtail · trang mới) — sitemap khai làm lastmod để Google đọc lại sớm (05/12/2026)
+// Ngày anh DUYỆT lần sửa gần nhất của trang (đổi Title · trang mới / đổi URL; thêm bớt Seed, Longtail không tính) — sitemap khai làm lastmod để Google đọc lại sớm (05/12/2026)
 export const ngaySuaTuKhoa = (duong: string): number => { const t = Date.parse(tuTrang?.[duong]?.ngay ?? ""); return Number.isNaN(t) ? 0 : t; };

@@ -183,12 +183,13 @@ export async function POST(req: Request) {
     if (!nhap) return loi("Không có bản nháp");
     const web = await docBan(admin, KHOA);
     // NGÀY SỬA THEO TRANG (anh 05/12/2026: "cập nhật, bổ sung thường xuyên → sitemap phải nhật để Google cập nhật nhanh"): trang đổi Title /
-    // Seed / Longtail hoặc trang mới → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
+    // hoặc trang mới / bỏ (đổi URL) → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
     const nay = new Date().toISOString(), cu = web?.tuKhoaTrang ?? {}, doi: string[] = [];
     const tuKhoaTrang: Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string }> = dungTuKhoaTrang(nhap.keHoach ?? []);
     for (const [t, x] of Object.entries(tuKhoaTrang)) {
       const y = cu[t];
-      const giong = !!y && (y.title ?? "") === (x.title ?? "") && (y.loi ?? "") === (x.loi ?? "") && JSON.stringify(y.ds) === JSON.stringify(x.ds);
+      // chỉ trang MỚI (URL mới) hoặc đổi TITLE mới tính là đổi (anh 05/12/2026: "thay đổi URL, Trang, Title thì mới index lại; bổ sung từ khoá thì không")
+      const giong = !!y && (y.title ?? "") === (x.title ?? "");
       x.ngay = giong ? y.ngay : nay;
       if (!giong) doi.push(t);
     }
