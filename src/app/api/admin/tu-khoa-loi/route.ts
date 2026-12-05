@@ -319,7 +319,8 @@ export async function PATCH(req: Request) {
   const them = String(b.them ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
   if (!them.length) return loi("Thiếu câu");
   const co = new Set(dongCua.flatMap((k) => [...tachCau(k.longtail), ...tachCau(k.loi)]).map((x) => x.toLowerCase()));
-  const moi = them.filter((x) => !co.has(x.toLowerCase()));
+  // không giới hạn số câu (anh 05/12/2026); câu trùng — với câu đã có hoặc trong cùng lần dán — chỉ giữ một
+  const moi = them.filter((x) => { const k = x.toLowerCase(); if (co.has(k)) return false; co.add(k); return true; });
   if (b.nhom === "seed") dongCua[0].loi = [dongCua[0].loi, ...moi].filter(Boolean).join("\n");
   else dongCua[0].longtail = [dongCua[0].longtail, ...moi].filter(Boolean).join("\n");
   return ghi({ them: moi.length, loi: dongCua[0].loi, longtail: dongCua[0].longtail });

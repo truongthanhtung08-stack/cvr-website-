@@ -338,9 +338,12 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
     setDang(false); if (j.ok) { xong(j); setV(""); } else alert(j.message || "Không lưu được");
   };
   return (
-    <input value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); gui(); } }}
-      placeholder={nhom === "seed" ? "+ Thêm Seed (Enter)" : "+ Thêm Longtail (Enter)"} disabled={dang}
-      className="mt-2 w-full rounded-md border border-dashed border-cvr-line px-2 py-1 text-xs placeholder:text-cvr-faint focus:border-cvr-ink focus:outline-none" />
+    // Ô nhiều dòng (anh 05/12/2026: "thêm nhiều câu Seed, Longtail một lần"): dán nhiều dòng là giữ nguyên từng dòng, mỗi dòng một câu;
+    // Enter = thêm, Shift+Enter = xuống dòng. Máy chủ tách theo dòng / dấu ";".
+    <textarea value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); gui(); } }}
+      rows={Math.min(8, Math.max(1, v.split("\n").length))}
+      placeholder={nhom === "seed" ? "+ Thêm Seed — dán nhiều dòng được (Enter)" : "+ Thêm Longtail — dán nhiều dòng được (Enter)"} disabled={dang}
+      className="mt-2 block w-full resize-y rounded-md border border-dashed border-cvr-line px-2 py-1 text-xs placeholder:text-cvr-faint focus:border-cvr-ink focus:outline-none" />
   );
 }
 
