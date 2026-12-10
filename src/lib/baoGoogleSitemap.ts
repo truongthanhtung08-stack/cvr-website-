@@ -31,7 +31,12 @@ async function layToken(email: string, khoa: string): Promise<string> {
 }
 
 export async function baoGoogleSitemap(): Promise<KqGoogle> {
-  const email = process.env.GOOGLE_SA_EMAIL, khoa = process.env.GOOGLE_SA_KEY;
+  // GOOGLE_SA_KEY nhận cả nguyên tệp JSON Google tải về (anh dán Ctrl+A) hoặc chỉ đoạn private_key
+  let email = process.env.GOOGLE_SA_EMAIL, khoa = process.env.GOOGLE_SA_KEY?.trim();
+  if (khoa?.startsWith("{")) {
+    try { const j = JSON.parse(khoa) as { client_email?: string; private_key?: string }; khoa = j.private_key; email = j.client_email || email; }
+    catch { return { ok: false, nhan: "Khoá Google dán chưa đủ (GOOGLE_SA_KEY phải là nguyên tệp .json Google tải về)" }; }
+  }
   if (!email || !khoa) return { ok: false, nhan: "Chưa cài khoá Google (GOOGLE_SA_EMAIL, GOOGLE_SA_KEY) — Google tự đọc sitemap theo lịch của Google" };
   try {
     const token = await layToken(email, khoa);
