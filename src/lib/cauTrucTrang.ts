@@ -42,23 +42,6 @@ function cayMuc(muc: Muc): LoaiKhung[] {
   return [...ra, ...con.filter((c) => !ra.includes(c))];
 }
 
-/** Mọi URL đúng cấu trúc web của MỘT tỉnh (anh 10/12/2026: "làm cho Đà Nẵng trước" · "tạo hết trang, để trống từ khoá tôi điền"): mỗi mục đích →
- *  mỗi loại hình (cây cha → con) → trang lõi · thành phố + phường/xã (loại hình tổng) · đặc điểm ghép được. Chỉ URL qua luật đường dẫn web. */
-export function khungUrlTinh(tinhSlug: string): { url: string; muc: Muc; tinh: string; loai: string }[] {
-  const k = khungTrang(), t = k.tinh.find((x) => x.slug === tinhSlug);
-  if (!t) return [];
-  const ra: { url: string; muc: Muc; tinh: string; loai: string }[] = [];
-  for (const muc of ["ban", "thue"] as Muc[]) for (const L of k.loai[muc]) {
-    const goc = `/${muc === "ban" ? "mua-ban" : "cho-thue"}${L.slug ? `/${L.slug}` : ""}/${t.slug}`;
-    // CHỈ LOẠI HÌNH CHA xếp theo khu vực — thành phố, phường/xã (anh 10/12/2026: "loại hình (nhà đất, nhà, đất, căn hộ) xếp theo khu vực" ·
-    // "chỉ có loại hình cha là xếp theo phường xã"): cha = Nhà đất · Nhà · Đất · Căn hộ chung cư. Loại con + loại khác: lõi + đặc điểm.
-    const noi = L.tong ? [...t.thanhPho, ...t.phuong] : [];
-    for (const u of [goc, ...noi.map((n) => `${goc}/${n.slug}`), ...k.dacDiem[muc].map((d) => `${goc}/${d.slug}`)])
-      if (!viTriTrang(u).sai && !ra.some((x) => x.url === u)) ra.push({ url: u, muc, tinh: t.ten, loai: L.ten.split(" › ").pop() ?? "" });
-  }
-  return ra;
-}
-
 // Đặc điểm theo nhóm logic. NHÓM GIÁ RẺ (anh 10/12/2026: "giá rẻ, cần bán gấp, giá từ X tỷ xếp vào nhóm giá rẻ"): giá rẻ · giá tốt · dưới X.
 // "Cần bán gấp", "giảm giá mạnh" không có trang riêng — web gom về trang giá rẻ (301) → câu từ khoá đó để ở trang /gia-re.
 const NHOM_GIA = "Giá rẻ (gồm cần bán gấp, giảm giá mạnh)";

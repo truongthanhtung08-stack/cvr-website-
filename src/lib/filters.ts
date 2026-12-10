@@ -306,7 +306,7 @@ export const MAX_LOCATIONS = 5;
 // [nhãn, các cách gõ không dấu]
 export const DAC_DIEM: [string, string[]][] = [
   ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien"]],
-  ["view sông", ["view song", "ven song", "mat song"]],
+  ["view sông", ["view song", "ven song", "mat song", "song han", "view song han"]],
   ["mới xây", ["moi xay", "moi 100", "xay moi", "moi hoan thien", "nha moi"]],
   ["full nội thất", ["full noi that", "day du noi that", "noi that cao cap", "co noi that"]],
   // "chính chủ" là người đăng (chủ nhà tự bán), không phải pháp lý — bỏ khỏi đây để không ép vào trường sổ hồng (21/10/2026)
@@ -315,6 +315,12 @@ export const DAC_DIEM: [string, string[]][] = [
   ["gần trường", ["gan truong", "truong hoc", "gan truong dai hoc", "gan dai hoc"]],
   ["gần chợ", ["gan cho", "sieu thi"]],
   ["trung tâm", ["trung tam", "gan trung tam"]],
+  // ĐẶC ĐIỂM CỦA TRANG URL CÒN THIẾU NÚT (anh 10/12/2026: "bộ lọc thêm thiếu cái gì thì thêm cái đó" · "sắp xếp kết quả cho đúng"): mỗi trang
+  // đặc điểm (pseo.DAC_DIEM) đi qua đúng một nút Lọc thêm — trang URL và bộ lọc ra cùng bộ tin. Chữ khớp = chữ trang URL dò trong tin.
+  ["chính chủ", ["chinh chu"]],
+  ["nguyên căn", ["nguyen can"]],
+  ["hồ bơi", ["ho boi", "be boi", "co ho boi"]],
+  ["studio", ["studio", "can ho mini", "chung cu mini"]],
   // GIÁ RẺ (luật 18/10/2026): KHÔNG dò chữ trong tin — là 1/3 số tin GIÁ THẤP NHẤT trong các tin đúng loại hình + khu vực khách tìm;
   // locDanhSach tính phân khúc và xếp tin rẻ lên đầu (coDacDiem luôn nhận để không loại tin)
   ["giá rẻ", ["gia re", "re nhat", "gia tot"]],

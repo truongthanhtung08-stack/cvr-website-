@@ -61,6 +61,11 @@ function DsCau({ s, bo }: { s: string; bo?: (cau: string) => void }) {
   );
 }
 
+// Câu trùng đã tự bỏ khi nạp tệp / Duyệt (anh 10/12/2026: "chặn trùng câu, không chặn sửa và duyệt") — báo ngắn: câu · trang bị bỏ
+const boTrungChu = (ds?: { cau: string; trang: string[] }[]) => ds?.length
+  ? ` · Đã bỏ ${ds.length} câu trùng (giữ ở trang đang có): ${ds.slice(0, 5).map((g) => `"${g.cau}" khỏi ${g.trang.join(", ")}`).join(" · ")}${ds.length > 5 ? " …" : ""}`
+  : "";
+
 export default function TuKhoaLoiPage() {
   const [hienTai, setHienTai] = useState<HienTai | null>(null);
   const [td, setTd] = useState<TheoDoi | null>(null);
@@ -99,7 +104,7 @@ export default function TuKhoaLoiPage() {
     const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
     setDangGui(false);
     if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-    setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap · ${j.google?.nhan ?? ""}` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
+    setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap · ${j.google?.nhan ?? ""}${boTrungChu(j.boTrung)}` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
     if (lenWeb) setVuaDuyet(j.ds ?? []);
   };
 
@@ -117,7 +122,7 @@ export default function TuKhoaLoiPage() {
       const j = await (await fetch(`/api/admin/tu-khoa-loi${xemTruoc ? "?xemTruoc=1" : ""}`, { method: "POST", body: fd })).json();
       if (!j.ok) setBao({ loi: j.message ?? "Lỗi" });
       else if (xemTruoc) setXem(j);
-      else { setXem(null); setTep(null); setBao({ xong: "Đã nạp tệp vào bản nháp — xem thay đổi rồi bấm Duyệt." }); napHienTai(); }
+      else { setXem(null); setTep(null); setBao({ xong: `Đã nạp tệp vào bản nháp — xem thay đổi rồi bấm Duyệt.${boTrungChu(j.boTrung)}` }); napHienTai(); }
     } catch {
       setBao({ loi: "Không gửi được tệp" });
     }
@@ -295,10 +300,9 @@ export default function TuKhoaLoiPage() {
                 </button>
               ))}
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
-              {gon8 && khung && <TaoKhung khung={khung} xong={napHienTai} />}
               {gon8 && khung && <button type="button" onClick={() => setThemTrang((x) => !x)} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white">+ Thêm trang</button>}
             </div>
-            {gon8 && <p className="mt-2 text-xs text-cvr-muted">Xếp theo cấu trúc web: Tỉnh → Mua bán / Cho thuê → Nhà đất (tổng: /mua-ban/&lt;tỉnh&gt;) → Nhà + các loại nhà → Đất + các loại đất → Căn hộ chung cư → loại hình khác → trong mỗi loại: trang lõi → thành phố → phường/xã → dự án → đặc điểm. Mỗi trang một URL, một Title, một nhóm từ khoá riêng. Dòng chưa có Title / từ khoá chưa lên web.</p>}
+            {gon8 && <p className="mt-2 text-xs text-cvr-muted">Xếp theo cấu trúc web: Tỉnh → Mua bán / Cho thuê → Nhà đất (tổng: /mua-ban/&lt;tỉnh&gt;) → Nhà + các loại nhà → Đất + các loại đất → Căn hộ chung cư → loại hình khác → trong mỗi loại: trang lõi → thành phố → phường/xã → dự án → đặc điểm. Phường/xã chỉ cho loại hình cha (Nhà đất · Nhà · Đất · Căn hộ chung cư). Mỗi trang một URL, một Title, một nhóm từ khoá riêng.</p>}
             {themTrang && khung && <ThemTrang khung={khung} xong={() => { setThemTrang(false); napHienTai(); }} />}
             <div className="mt-3 overflow-x-auto">
               <table className={`w-full text-sm ${gon8 ? "table-fixed" : "min-w-[860px]"}`}>
@@ -393,26 +397,6 @@ export default function TuKhoaLoiPage() {
         </details>
       )}
     </div>
-  );
-}
-
-// TẠO KHUNG TRANG MỘT TỈNH (anh 10/12/2026: "làm cho Đà Nẵng trước" · "tạo hết trang, để trống từ khoá tôi điền"): thêm vào bảng mọi URL
-// đúng cấu trúc web của tỉnh mà bảng chưa có — Title, Seed, Longtail để trống; dòng trống chưa lên web tới khi anh điền + Duyệt.
-function TaoKhung({ khung, xong }: { khung: Khung; xong: () => void }) {
-  const [tinh, setTinh] = useState("da-nang"); const [dang, setDang] = useState(false);
-  const tao = async () => {
-    const ten = khung.tinh.find((t) => t.slug === tinh)?.ten ?? tinh;
-    if (!confirm(`Tạo đủ trang ${ten} theo cấu trúc (Mua bán, Cho thuê · mọi loại hình · phường/xã · đặc điểm)? Title, từ khoá để trống — anh điền rồi Duyệt mới lên web.`)) return;
-    setDang(true); const j = await vaNhap({ taoKhung: { tinh } }) as { ok?: boolean; them?: number; tong?: number }; setDang(false);
-    if (j.ok) { alert(`${ten}: thêm ${j.them ?? 0} trang mới vào bảng (cấu trúc ${j.tong ?? 0} trang, ${(j.tong ?? 0) - (j.them ?? 0)} trang đã có).`); xong(); }
-  };
-  return (
-    <span className="inline-flex items-center gap-1">
-      <select value={tinh} onChange={(e) => setTinh(e.target.value)} className="rounded-lg border border-cvr-line px-2 py-1.5 text-sm">
-        {khung.tinh.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}
-      </select>
-      <button type="button" disabled={dang} onClick={tao} className="rounded-lg border border-cvr-ink px-3 py-1.5 text-sm font-semibold text-cvr-ink disabled:opacity-50">{dang ? "Đang tạo…" : "Tạo khung trang"}</button>
-    </span>
   );
 }
 
@@ -598,8 +582,9 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
       <label className="block text-xs text-cvr-muted">4. Nơi
         <select value={noi} onChange={(e) => dat("noi", e.target.value)} className={hop1}>
           <option value="">— Cả tỉnh —</option>
-          {T.thanhPho.length > 0 && <optgroup label="Thành phố nổi tiếng">{T.thanhPho.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
-          <optgroup label="Phường / xã">{T.phuong.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>
+          {/* chỉ loại hình cha (Nhà đất · Nhà · Đất · Căn hộ chung cư) xếp theo khu vực — anh 10/12/2026: "chỉ có loại hình cha là xếp theo phường xã" */}
+          {L.tong && T.thanhPho.length > 0 && <optgroup label="Thành phố nổi tiếng">{T.thanhPho.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
+          {L.tong && <optgroup label="Phường / xã">{T.phuong.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
           {!laNhaDat && <optgroup label="Dự án"><option value="@du-an">Dự án (gõ tên)…</option></optgroup>}
         </select>
         {noi === "@du-an" && <input value={v.duAn} onChange={(e) => dat("duAn", e.target.value)} placeholder="Tên dự án, vd Sun Cosmo" className={hop1} />}

@@ -7,9 +7,9 @@ import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, giuSoCu } from "@/lib/pseo";
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
 import { baoIndexNow } from "@/lib/indexNow";
-import { nghiaCau, chuCau, chuTitle, timTrung, trungMoi, giuCauO, cauCuaDong } from "@/lib/tuKhoaTrung";
+import { nghiaCau, chuCau, chuTitle, timTrung, giuCauO, boCauTrungMoi } from "@/lib/tuKhoaTrung";
 import { baoGoogleSitemap } from "@/lib/baoGoogleSitemap";
-import { khungTrang, khungUrlTinh, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
+import { khungTrang, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
 
 // ============================================================================
 // TỪ KHOÁ LÕI — API CHỈ DÀNH CHO ADMIN (anh 09/11/2026: "chỉnh bảng – lưu – tải lên là web tự cập nhật")
@@ -147,13 +147,11 @@ function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
     const g = gop.get(k.trang) ?? { ds: new Map<string, string>() };
     if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
     for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
-    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
+    // Title Admin lên web cho MỌI trang, kể cả trang đang top (anh 10/12/2026: "cập nhật, thay đổi, sửa đổi bất cứ thứ gì — duyệt là đổi ngay trên web")
+    if (!g.title && k.title) g.title = k.title.replace(/\s+/g, " ").trim();
     gop.set(k.trang, g);
   }
-  // DÒNG KHUNG TRỐNG (dòng tạo sẵn theo cấu trúc, chưa Title + chưa câu nào — anh 10/12/2026: "tạo trang, để trống từ khoá tôi điền vào") KHÔNG lên web:
-  // web mở cho Google mọi trang có trong bảng từ khoá (pseo ⑨) → khung trống lên là mở hàng trăm trang mỏng. Anh điền rồi Duyệt mới lên.
-  return Object.fromEntries([...gop].filter(([t, g]) => g.loi || g.ds.size || g.title || !keHoach.some((k) => k.trang === t && k.tang === "Trang" && k.khung))
-    .map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
+  return Object.fromEntries([...gop].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
 }
 // So nháp với web: trang nào đổi Title / đổi câu / trang mới / trang bỏ
 function soSanh(web: BanTK | null, nhap: BanTK) {
@@ -228,30 +226,19 @@ export async function POST(req: Request) {
     // CHẶN TRÙNG KHI DUYỆT (10/12/2026) — gồm cả câu từ tệp nạp: câu nằm ở thêm trang so với web, hoặc Title trùng trang khác → không
     // lên web. Câu trùng có sẵn trên web (chưa xử lý) không chặn — anh xử lý dần ở khung "Câu trùng giữa các trang".
     // Title trùng CÓ SẴN trên web không chặn (anh 10/12/2026: "duyệt không được thì làm sao") — chỉ chặn trùng MỚI; câu dính trang top không tính
-    const topN = trangTop(nhap.keHoach ?? []);
-    const cauMoi = trungMoi(nhap.keHoach ?? [], web?.keHoach ?? []).filter((g) => g.trang.filter((t) => !topN.has(t)).length > 1);
-    const titleTrung: { title: string; trang: string[] }[] = []; // Title trùng KHÔNG chặn Duyệt (anh: "chặn trùng là chặn trùng câu") — chỉ báo ở khung Câu trùng
-    // cả hệ thống: câu MỚI (chưa có ở trang đó trên web — gồm câu từ tệp nạp) trùng câu lõi tự có của trang web khác
-    const loiW = await loiTrangWeb(), daCo = new Set((web?.keHoach ?? []).flatMap((k) => cauCuaDong(k).map((c) => `${k.trang}|${nghiaCau(c)}`)));
-    const lacLoi = (nhap.keHoach ?? []).filter((k) => k.tang === "Trang").flatMap((k) => cauCuaDong(k).map((c) => ({ c, k: k.trang, n: nghiaCau(c) })))
-      .filter((x) => { const o = loiW.get(x.n); return !!o && o !== x.k && !daCo.has(`${x.k}|${x.n}`); });
-    if (cauMoi.length || titleTrung.length || lacLoi.length) {
-      const vd = [...cauMoi.slice(0, 5).map((g) => `"${g.cau}" ở ${g.trang.join(", ")}`), ...titleTrung.slice(0, 5).map((g) => `Title "${g.title}" ở ${g.trang.join(", ")}`),
-        ...lacLoi.slice(0, 5).map((x) => `"${x.c}" ở ${x.k} — là câu lõi của trang ${loiW.get(x.n)}`)];
-      return loi(`Chưa duyệt: ${cauMoi.length} câu mới trùng trang khác${titleTrung.length ? ` · ${titleTrung.length} Title trùng` : ""}${lacLoi.length ? ` · ${lacLoi.length} câu là câu lõi của trang web khác` : ""} — mỗi câu, mỗi Title chỉ thuộc một trang trên cả hệ thống. Xử lý rồi Duyệt lại.\n${vd.join("\n")}`);
-    }
+    // DUYỆT KHÔNG BAO GIỜ BỊ CHẶN (anh 10/12/2026: "chặn trùng câu từ khoá chứ không phải chặn tao chỉnh sửa và duyệt" · "tao duyệt là phải
+    // lên web"): câu trùng MỚI (cả hệ thống: trang khác trong bảng + câu lõi tự có của trang web khác) tự bị BỎ ở trang đặt sau, giữ ở trang
+    // đang có trên web — rồi lên web, báo lại câu đã bỏ. Trùng có sẵn trên web để nguyên (anh tự xoá ở khung Câu trùng).
+    const boTrung = boCauTrungMoi(nhap.keHoach ?? [], web?.keHoach ?? [], await loiTrangWeb());
+    if (boTrung.length) await admin.from("site_content").upsert({ key: KHOA_NHAP, data: nhap });
     // NGÀY SỬA THEO TRANG (anh 05/12/2026: "cập nhật, bổ sung thường xuyên → sitemap phải nhật để Google cập nhật nhanh"): trang đổi Title /
     // hoặc trang mới / bỏ (đổi URL) → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
     const nay = new Date().toISOString(), cu = web?.tuKhoaTrang ?? {}, doi: string[] = [];
     const tuKhoaTrang: Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string; top?: boolean }> = dungTuKhoaTrang(nhap.keHoach ?? []);
-    // TRANG ĐANG TOP (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): giữ ĐÚNG Title đang chạy trên web
-    // (sửa Title ở bảng không lên web), đánh dấu top để trang xếp tin như cũ; Seed / Longtail thêm vẫn lên như mọi trang
+    // TRANG ĐANG TOP: đánh dấu top để xếp tin như cũ (cấp VIP → ngày cập nhật). Title Admin LÊN WEB như mọi trang (anh 10/12/2026: "duyệt là
+    // đổi ngay trên web" — trước đó trang top giữ Title cũ nên anh Duyệt mà /mua-ban/da-nang không đổi)
     const topNhap = trangTop(nhap.keHoach ?? []);
-    for (const [t, x] of Object.entries(tuKhoaTrang)) {
-      if (!topNhap.has(t)) continue;
-      x.top = true;
-      if (cu[t]?.title) x.title = cu[t].title; else delete x.title;
-    }
+    for (const [t, x] of Object.entries(tuKhoaTrang)) if (topNhap.has(t)) x.top = true;
     for (const [t, x] of Object.entries(tuKhoaTrang)) {
       const y = cu[t];
       // chỉ trang MỚI (URL mới) hoặc đổi TITLE mới tính là đổi (anh 05/12/2026: "thay đổi URL, Trang, Title thì mới index lại; bổ sung từ khoá thì không")
@@ -272,7 +259,7 @@ export async function POST(req: Request) {
     // Google đọc lại sitemap (lastmod mới của trang đổi Title / trang mới) — chỉ khi có trang đổi
     const google = doi.length ? await baoGoogleSitemap() : { ok: true, nhan: "Không trang nào đổi Title / URL" };
     // ds: URL mới / đổi Title — anh tự xin index Google (Search Console); trang bỏ khỏi kế hoạch không cần xin
-    return NextResponse.json({ ok: true, duyet: true, doi: doi.length, ds: doi.filter((t) => tuKhoaTrang[t]), google });
+    return NextResponse.json({ ok: true, duyet: true, doi: doi.length, ds: doi.filter((t) => tuKhoaTrang[t]), google, boTrung });
   }
   if (q.get("boNhap")) {
     await admin.from("site_content").delete().eq("key", KHOA_NHAP);
@@ -294,11 +281,13 @@ export async function POST(req: Request) {
   if (th.loi) return loi(th.loi);
   // NẠP TỆP = VÀO BẢN NHÁP (chưa lên web). Tệp không có sheet Thương hiệu → giữ bản đã có.
   const web = await docBan(admin, KHOA);
+  // NẠP TỆP — TRÙNG LÀ CHẶN NGAY (anh 10/12/2026): câu trùng mới trong tệp tự bị bỏ ở trang đặt sau (giữ ở trang đang có trên web), báo lại
+  const boTrung = boCauTrungMoi(kq.keHoach, web?.keHoach ?? [], await loiTrangWeb());
   const data: BanTK = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(),
     thuongHieu: th.thuongHieu ?? web?.thuongHieu ?? null };
   const { error } = await admin.from("site_content").upsert({ key: KHOA_NHAP, data });
   if (error) return loi(`Không lưu được: ${error.message}`, 500);
-  return NextResponse.json({ ok: true, ...kq, nhap: true });
+  return NextResponse.json({ ok: true, ...kq, nhap: true, boTrung });
 }
 
 // PATCH — sửa BẢN NHÁP ngay trên Admin (anh 04/12/2026: "để tôi chỉnh sửa thêm bớt: từ khoá, trang, title, url"). Chưa có nháp → tạo từ bản web.
@@ -335,7 +324,7 @@ export async function PATCH(req: Request) {
   type Sua = { title?: string; url?: string; loaiHinh?: string; khuVuc?: string; muc?: string };
   const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; nhom?: "seed" | "longtail"; bo?: string; sua?: Sua; xoa?: boolean;
     themDong?: { khuVuc?: string; muc?: string; loaiHinh?: string; title?: string; url?: string; seed?: string; longtail?: string; sau?: string };
-    giu?: { cau?: string; trang?: string }; giuGoiY?: boolean; taoKhung?: { tinh?: string } };
+    giu?: { cau?: string; trang?: string }; giuGoiY?: boolean };
   const data = (await docBan(admin, KHOA_NHAP)) ?? (await docBan(admin, KHOA));
   if (!data) return loi("Chưa nạp tệp từ khoá");
   const kh = (data.keHoach ??= []);
@@ -370,23 +359,6 @@ export async function PATCH(req: Request) {
       dacDiem: "", nhom: "", google: 0, soTin: 0, title, trang: url, xin: "", chon: true });
     return ghi({ them: true, trung, titleTrung: tt || undefined });
   }
-  // TẠO KHUNG TRANG MỘT TỈNH (anh 10/12/2026: "làm cho Đà Nẵng trước" · "Nhà đất là loại hình tổng — mua bán Đà Nẵng, tương tự cho thuê"):
-  // thêm vào bảng mọi URL đúng cấu trúc web của tỉnh mà bảng chưa có — Mua bán / Cho thuê → loại hình (cây cha → con) → trang lõi ·
-  // thành phố, phường/xã · đặc điểm. Title, Seed, Longtail để trống, dòng mang dấu khung → chưa lên web tới khi anh điền + Duyệt.
-  if (b.taoKhung) {
-    const ds = khungUrlTinh(String(b.taoKhung.tinh ?? ""));
-    if (!ds.length) return loi("Không có tỉnh này");
-    const co = new Set(kh.filter((k) => k.tang === "Trang").map((k) => k.trang));
-    let them = 0;
-    for (const x of ds) {
-      if (co.has(x.url)) continue;
-      const md = x.muc === "thue" ? "Cho thuê" : "Mua bán";
-      kh.splice(viTriDung(kh, x.url, x.tinh, x.loai, x.muc), 0, { khuVuc: x.tinh, loaiHinh: x.loai, loiGoc: md, loTrinh: "", tang: "Trang", muc: x.muc,
-        noi: x.tinh, loi: "", longtail: "", dacDiem: "", nhom: "", google: 0, soTin: 0, title: "", trang: x.url, xin: "", chon: true, khung: true });
-      co.add(x.url); them++;
-    }
-    return ghi({ them, tong: ds.length });
-  }
   if (b.giu) {
     const cau = String(b.giu.cau ?? "").trim(), o = chuanUrl(String(b.giu.trang ?? ""));
     if (!cau || !kh.some((k) => k.trang === o && k.tang === "Trang")) return loi("Thiếu câu hoặc trang");
@@ -406,8 +378,7 @@ export async function PATCH(req: Request) {
   if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
   // TRANG ĐANG TOP ĐỂ NGUYÊN (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): không xoá trang, không đổi
   // URL / Title / loại / nơi / mục đích — thêm / BỎ câu thì được (anh 10/12/2026: "tôi xoá câu trùng thì thêm câu nơi khác phải được")
-  if (trangTop(kh).has(trang) && (b.xoa || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
-    return loi("Trang đang top — để nguyên URL, Title. Thêm / bỏ câu Seed, Longtail thì được.");
+  // trang đang top sửa / xoá được như mọi trang (anh 10/12/2026: "sửa đổi bất cứ thứ gì — duyệt là đổi ngay trên web")
   if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
   if (b.sua) {
     const s = b.sua;

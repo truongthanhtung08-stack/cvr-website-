@@ -7,7 +7,7 @@ import { choCuCua, newProvinceOf, oldNamesOf, phuongMoiCuaQuan } from "@/lib/loc
 import { daCoDiaDanh, khiCoDiaDanh } from "@/lib/diaDanhNguon";
 import { tenPhuongChuan } from "@/lib/tenPhuongChuan";
 import { loiCuaTrang, loiChoCon, laLoiUuTien, phienBanTuKhoa, tuKhoaCuaTrang, tatCaTuKhoaTrang, titleTep } from "@/lib/tuKhoaLoiStore";
-import { giaMoiM2 } from "@/lib/chiSoGia";
+import { tinGiaRe } from "@/lib/giaRe";
 
 // ============================================================================
 // PROGRAMMATIC SEO — Template 1 "Dynamic Listing" (docs/PHAN-TICH-PSEO-2-FILE.md)
@@ -145,20 +145,7 @@ let giaRe = new Set<string>();
 let giaReDaTinh = false;
 export function danhDauGiaRe(tin: Listing[]): void {
   giaReDaTinh = true;
-  const nhom = new Map<string, { id: string; v: number }[]>();
-  for (const l of tin) {
-    const v = giaMoiM2(l);
-    if (v == null || !(v > 0)) continue;
-    const k = `${mucCuaTin(l)}|${normalizeVi(tinhCuaTin(l))}|${l.type}`;
-    (nhom.get(k) ?? nhom.set(k, []).get(k)!).push({ id: l.id, v });
-  }
-  const moi = new Set<string>();
-  for (const ds of nhom.values()) {
-    if (ds.length < 3) continue;
-    const tb = ds.reduce((a, x) => a + x.v, 0) / ds.length;
-    for (const x of ds) if (x.v < tb) moi.add(x.id);
-  }
-  giaRe = moi;
+  giaRe = tinGiaRe(tin); // MỘT luật với bộ lọc web (src/lib/giaRe.ts)
 }
 export const laGiaRe = (l: Listing) => giaRe.has(l.id);
 

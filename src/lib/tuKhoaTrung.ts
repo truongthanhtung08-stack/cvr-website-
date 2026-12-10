@@ -113,6 +113,29 @@ export function titleTrungMoi(nhap: DongKeHoach[], web: DongKeHoach[]): TitleTru
 }
 
 /** Giữ câu ở MỘT trang: bỏ câu đó (cùng cách hiểu) khỏi mọi trang khác. Trả số trang đã bỏ. */
+/** CHẶN TRÙNG CÂU, KHÔNG CHẶN SỬA / DUYỆT (anh 10/12/2026: "chặn trùng câu từ khoá chứ không phải chặn tao chỉnh sửa và duyệt" · "trên cả hệ
+ *  thống"): câu cùng nghĩa MỚI nằm ở thêm trang (so với web) → giữ ở trang đang có câu đó trên web (chưa có thì trang đầu tiên trong bảng),
+ *  BỎ ở trang khác. Trùng có sẵn trên web để nguyên (anh tự xoá ở khung Câu trùng). Sửa thẳng `nhap`, trả lại câu đã bỏ + trang bị bỏ. */
+export function boCauTrungMoi(nhap: DongKeHoach[], web: DongKeHoach[], them: Map<string, string> = new Map()): CauTrung[] {
+  const trangWeb = new Map<string, Set<string>>();
+  for (const k of web) if (laTrang(k)) for (const c of cauCuaDong(k)) { const n = nghiaCau(c); if (n) (trangWeb.get(n) ?? trangWeb.set(n, new Set()).get(n)!).add(k.trang); }
+  const bo: CauTrung[] = [];
+  for (const g of timTrung(nhap).cau) {
+    const n = nghiaCau(g.cau), cu = trangWeb.get(n) ?? new Set<string>();
+    if (g.trang.filter((t) => !cu.has(t)).length === 0) continue; // chỉ trùng có sẵn trên web
+    const giu = [...cu].find((t) => g.trang.includes(t)) ?? g.trang[0];
+    const truoc = g.trang.filter((t) => t !== giu && !cu.has(t));
+    giuCauO(nhap, g.cau, giu, cu);
+    if (truoc.length) bo.push({ cau: g.cau, trang: truoc, goiY: g.goiY });
+  }
+  // câu là câu LÕI tự có của trang web khác (H1 công thức, trang chưa có dòng trong bảng) → bỏ ở trang đặt sai
+  if (them.size) for (const k of nhap) {
+    if (!laTrang(k)) continue;
+    for (const c of cauCuaDong(k)) { const o = them.get(nghiaCau(c)); if (o && o !== k.trang && !trangWeb.get(nghiaCau(c))?.has(k.trang)) { giuCauO(nhap, c, o); bo.push({ cau: c, trang: [k.trang], goiY: o }); } }
+  }
+  return bo;
+}
+
 export function giuCauO(kh: DongKeHoach[], cau: string, trang: string, chua?: Set<string>): number {
   const n = nghiaCau(cau);
   const coCau = (s?: string | null) => tach(s).some((x) => nghiaCau(x) === n);

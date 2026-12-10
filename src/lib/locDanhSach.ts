@@ -5,6 +5,7 @@ import { nhanDoiHienThi } from "@/lib/nhanDoiHienThi";
 import { locTuCau } from "@/lib/locTuCau";
 import { choCuCua } from "@/lib/locations";
 import { tierRank } from "@/lib/packages";
+import { tinGiaRe } from "@/lib/giaRe";
 
 // ============================================================================
 // LỌC DANH SÁCH TIN — MỘT hàm cho cả máy chủ lẫn trình duyệt (#1b kế hoạch SEO, 17/10/2026)
@@ -410,13 +411,17 @@ export function locDanhSach(
   let khoangRe: string | undefined;
   let laRe: ((l: Listing) => boolean) | null = null;
   if (timRe) {
-    const gia = khopDu.map((l) => l.priceVnd ?? 0).filter((v) => v > 0).sort((a, b) => a - b);
-    if (gia.length >= 3) {
-      const nguong = gia[Math.ceil(gia.length / 3) - 1];
-      const la = (l: Listing) => dungLoc.has(l.id) && (l.priceVnd ?? 0) > 0 && (l.priceVnd ?? 0) <= nguong;
+    // MỘT LUẬT VỚI TRANG URL (anh 13/11 + 21/11/2026, src/lib/giaRe.ts): rẻ = giá/m² DƯỚI trung bình cùng mục đích + tỉnh + loại hình — trước
+    // 10/12/2026 bộ lọc lấy "1/3 tin giá thấp nhất" nên trang /gia-re ra lẫn tin không thuộc trang. Tin hết hạn khớp đủ cũng xét như tin thường.
+    const re = tinGiaRe([...items, ...hetHan]);
+    const khopHH = new Set(ketQuaHetHan.map((l) => l.id));
+    const la = (l: Listing) => (dungLoc.has(l.id) || khopHH.has(l.id)) && re.has(l.id);
+    const gia = [...khopDu, ...ketQuaHetHan].filter(la).map((l) => l.priceVnd ?? 0).filter((v) => v > 0).sort((a, b) => a - b);
+    if (gia.length) {
+      const nguong = gia[gia.length - 1];
       laRe = la;
       ketQua = [...ketQua.filter(la), ...ketQua.filter((l) => !la(l))];
-      for (const l of khopDu) if (!la(l)) tierById.set(l.id, 2);
+      for (const l of [...khopDu, ...ketQuaHetHan]) if (!la(l)) tierById.set(l.id, 2);
       const giaRe = gia.filter((v) => v <= nguong);
       const dt = khopDu.filter(la).map((l) => l.areaM2 ?? 0).filter((v) => v > 0);
       const so = (x: number) => (Math.round(x * 10) / 10).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -467,7 +472,11 @@ export function locDanhSach(
       let dau = re.filter((l) => nay - ngayTin(l) <= 7 * 864e5).sort((a, b) => gia(a) - gia(b));
       if (!dau.length && re.length) dau = [[...re].sort((a, b) => gia(a) - gia(b))[0]];
       const moiNhat = (a: Listing, b: Listing) => ngayTin(b) - ngayTin(a);
-      return [...dau, ...re.filter((l) => !dau.includes(l)).sort(moiNhat), ...khac.sort(moiNhat)];
+      const xep = [...dau, ...re.filter((l) => !dau.includes(l)).sort(moiNhat), ...khac.sort(moiNhat)];
+      // trang "giá tốt" (cùng phân khúc giá rẻ): tin GHI ĐÚNG chữ của trang đứng đầu, rồi tới tin rẻ — anh 10/12/2026 "sắp xếp kết quả cho đúng"
+      const dt = filters.dacDiemTrang && filters.dacDiemTrang !== "giá rẻ" ? ` ${normalizeVi(filters.dacDiemTrang).replace(/[^a-z0-9]+/g, " ").trim()} ` : "";
+      const ghi = (l: Listing) => !!dt && ` ${normalizeVi(`${l.title} ${l.desc ?? ""}`).replace(/[^a-z0-9]+/g, " ")} `.includes(dt);
+      return dt ? [...xep.filter(ghi), ...xep.filter((l) => !ghi(l))] : xep;
     });
   }
   // TRANG ĐẶC ĐIỂM (anh 10/12/2026: "tin có tiêu đề chứa đặc điểm" · "phân nhóm từ khoá theo từng đặc điểm ngoài nhóm chung để hiển thị kết
@@ -479,8 +488,11 @@ export function locDanhSach(
     const bien = ddTim.some((d) => /biển/.test(d));
     const cum = (s: string) => ` ${normalizeVi(s).replace(/[^a-z0-9]+/g, " ").trim()} `;
     // đặc điểm riêng của trang (không có thì chính nhãn đã chọn) + cách viết cùng nghĩa — đúng định nghĩa trang ở pseo.DAC_DIEM
+    // ĐÚNG chữ trang URL dò trong tin (pseo.DAC_DIEM — anh 10/12/2026 "biển là theo biển", "sắp xếp kết quả cho đúng"): tin thuộc trang luôn đứng trên
     const CUNG_NGHIA: Record<string, string[]> = {
-      "gần biển": ["sát biển", "cách biển"], "ven biển": ["sát biển"], "view biển": ["hướng biển", "nhìn biển", "view trực diện biển"],
+      "gần biển": ["sát biển", "cách biển", "ven biển", "view biển", "hướng biển", "mặt biển"], "ven biển": ["sát biển"],
+      "view biển": ["hướng biển", "nhìn biển", "view trực diện biển"], "có hồ bơi": ["hồ bơi", "bể bơi"], "view sông Hàn": ["sông hàn"],
+      "studio": ["căn hộ mini", "chung cư mini"], "full nội thất": ["đầy đủ nội thất", "nội thất đầy đủ", "full đồ"],
     };
     const dung = (filters.dacDiemTrang ? [filters.dacDiemTrang] : ddTim).flatMap((d) => [d, ...(CUNG_NGHIA[d] ?? [])]).map(cum);
     const ghiDung = (s: string) => { const c = cum(s); return dung.some((d) => c.includes(d)); };
