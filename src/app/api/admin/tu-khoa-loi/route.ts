@@ -352,8 +352,7 @@ export async function PATCH(req: Request) {
     // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30): câu có ở trang khác vẫn thêm vào trang mới, trang kia giữ nguyên
     const tachSeed = tachCau(String(t.seed ?? "")), tachLong = tachCau(String(t.longtail ?? "").replace(/;/g, "\n"));
     const trung: { cau: string; trang: string }[] = [], khongTrung = (ds: string[]) => ds;
-    const kq = await kiemDuong(new URL(req.url).origin, url);
-    if (!kq.ok) return loi(kq.nhan);
+    // MỞ TRANG NÀO CŨNG ĐƯỢC (anh 10/12/2026 22:50: "tao mở trang nào là PHẢI được"): URL chưa có trên web (404) vẫn thêm — chỉ báo ở form
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
     // "+ Thêm trang dưới dòng này": ngay sau dòng anh bấm; không thì chỗ đúng theo nhóm
     const sauDong = t.sau ? kh.map((k) => k.trang).lastIndexOf(chuanUrl(String(t.sau))) : -1;
@@ -390,8 +389,7 @@ export async function PATCH(req: Request) {
     if (s.url !== undefined) {
       const moi = chuanUrl(s.url);
       if (!moi.startsWith("/") || moi === "/") return loi("URL phải bắt đầu bằng /");
-      if (moi !== trang && kh.some((k) => k.trang === moi && k.tang === "Trang")) return loi("URL mới đã có ở dòng khác — một URL một trang");
-      if (moi !== trang) { const kq = await kiemDuong(new URL(req.url).origin, moi); if (!kq.ok) return loi(kq.nhan); }
+      // đổi URL: không chặn URL 404 hay URL đã có ở dòng khác (anh 10/12/2026 22:50) — một URL nhiều dòng thì web gộp câu
       for (const k of dongCua) k.trang = moi;
     }
     // Title trùng trang khác: vẫn lưu, chỉ báo (anh 10/12/2026: "chặn trùng là chặn trùng câu")

@@ -66,6 +66,7 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 
 ## ⛔⛔⛔ 10/12/2026 22:40 — CẤM CHẶN ANH Ở ADMIN → TỪ KHOÁ LÕI (anh: "cấm chặn tao" · "tao thêm là phải được" · "tao xoá là phải được" · "trùng thì tại sao phải xoá")
 Thêm câu · thêm trang · nạp tệp · Duyệt: KHÔNG chặn câu có ở trang khác, KHÔNG bắt chuyển / xoá ở trang kia, KHÔNG tự bỏ câu. Một câu ở nhiều trang được.
+MỞ TRANG NÀO CŨNG ĐƯỢC (anh 22:50: "tao mở trang nào là PHẢI được", "bất cứ loại hình nào"): Thêm trang / đổi URL không chặn URL 404, URL đã có ở dòng khác — chỉ báo chữ ở form.
 Anh đang gom nhóm từ khoá theo Title — "nhà đất" và "nhà đất giá rẻ", "mua" và "bán" là KHÁC nhau. Bộ so "cùng nghĩa" `nghiaCau` (bỏ dấu, đảo chữ,
 coi mua = bán, bỏ "tại") chỉ để hiện khung "Câu trùng giữa các trang" cho anh xem — CẤM dùng để chặn. Mã: `api/admin/tu-khoa-loi/route.ts` (commit sau
 c21cc0ad, CHƯA PUSH). Trang top vẫn giữ URL + Title (luật anh 10/12). Lỗi phiên nhận bàn giao: bấm thử rồi "Bỏ bản nháp" đúng lúc anh đang thêm →

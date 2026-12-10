@@ -559,7 +559,7 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
     if (noi === "@du-an" && !noiSlug) { alert("Gõ tên dự án"); return; }
     setDang(true);
     const k = await kiem();
-    if (!k.ok) { setDang(false); return; }
+    // URL chưa có trên web (404) vẫn thêm — chữ báo đã hiện ở form (anh 10/12/2026 22:50: "tao mở trang nào là PHẢI được")
     if (k.lech?.length && !confirm(`Title lệch URL — khách bấm từ Google sẽ thấy tin khác Title:\n• ${k.lech.join("\n• ")}\n\nVẫn thêm?`)) { setDang(false); return; }
     const j = await vaNhap({ themDong: { khuVuc: T.ten, muc: v.muc === "thue" ? "Cho thuê" : "Mua bán", loaiHinh: L.ten.split(" › ").pop(), title: v.title, url, seed: v.seed, longtail: v.longtail } });
     setDang(false);
