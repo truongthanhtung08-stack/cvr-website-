@@ -106,14 +106,20 @@ export function trungMoi(nhap: DongKeHoach[], web: DongKeHoach[]): CauTrung[] {
   return timTrung(nhap).cau.filter((g) => g.trang.length > (cu.get(nghiaCau(g.cau)) ?? 1));
 }
 
+/** Title trùng MỚI của bản nháp so với web (anh 10/12/2026: Title trùng có sẵn trên web không được chặn Duyệt — anh sửa dần) */
+export function titleTrungMoi(nhap: DongKeHoach[], web: DongKeHoach[]): TitleTrung[] {
+  const cu = new Map(timTrung(web).title.map((g) => [nghiaCau(g.title), g.trang.length]));
+  return timTrung(nhap).title.filter((g) => g.trang.length > (cu.get(nghiaCau(g.title)) ?? 1));
+}
+
 /** Giữ câu ở MỘT trang: bỏ câu đó (cùng cách hiểu) khỏi mọi trang khác. Trả số trang đã bỏ. */
-export function giuCauO(kh: DongKeHoach[], cau: string, trang: string): number {
+export function giuCauO(kh: DongKeHoach[], cau: string, trang: string, chua?: Set<string>): number {
   const n = nghiaCau(cau);
   const coCau = (s?: string | null) => tach(s).some((x) => nghiaCau(x) === n);
   const loc = (s?: string | null) => tach(s).filter((x) => nghiaCau(x) !== n).join("\n");
   const bo = new Set<string>();
   for (const k of kh) {
-    if (!laTrang(k) || k.trang === trang) continue;
+    if (!laTrang(k) || k.trang === trang || chua?.has(k.trang)) continue; // chua: trang đang top — để nguyên câu
     if (coCau(k.loi)) { k.loi = loc(k.loi); bo.add(k.trang); }
     if (coCau(k.longtail)) { k.longtail = loc(k.longtail); bo.add(k.trang); }
   }

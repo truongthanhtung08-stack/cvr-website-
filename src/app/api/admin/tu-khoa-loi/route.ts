@@ -8,6 +8,7 @@ import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, giuSoCu } from "@/lib/pse
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
 import { baoIndexNow } from "@/lib/indexNow";
 import { nghiaCau, chuCau, chuTitle, timTrung, trungMoi, giuCauO, cauCuaDong } from "@/lib/tuKhoaTrung";
+import { baoGoogleSitemap } from "@/lib/baoGoogleSitemap";
 import { khungTrang, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
 
 // ============================================================================
@@ -223,7 +224,10 @@ export async function POST(req: Request) {
     const web = await docBan(admin, KHOA);
     // CHẶN TRÙNG KHI DUYỆT (10/12/2026) — gồm cả câu từ tệp nạp: câu nằm ở thêm trang so với web, hoặc Title trùng trang khác → không
     // lên web. Câu trùng có sẵn trên web (chưa xử lý) không chặn — anh xử lý dần ở khung "Câu trùng giữa các trang".
-    const cauMoi = trungMoi(nhap.keHoach ?? [], web?.keHoach ?? []), titleTrung = timTrung(nhap.keHoach ?? []).title;
+    // Title trùng CÓ SẴN trên web không chặn (anh 10/12/2026: "duyệt không được thì làm sao") — chỉ chặn trùng MỚI; câu dính trang top không tính
+    const topN = trangTop(nhap.keHoach ?? []);
+    const cauMoi = trungMoi(nhap.keHoach ?? [], web?.keHoach ?? []).filter((g) => g.trang.filter((t) => !topN.has(t)).length > 1);
+    const titleTrung: { title: string; trang: string[] }[] = []; // Title trùng KHÔNG chặn Duyệt (anh: "chặn trùng là chặn trùng câu") — chỉ báo ở khung Câu trùng
     // cả hệ thống: câu MỚI (chưa có ở trang đó trên web — gồm câu từ tệp nạp) trùng câu lõi tự có của trang web khác
     const loiW = await loiTrangWeb(), daCo = new Set((web?.keHoach ?? []).flatMap((k) => cauCuaDong(k).map((c) => `${k.trang}|${nghiaCau(c)}`)));
     const lacLoi = (nhap.keHoach ?? []).filter((k) => k.tang === "Trang").flatMap((k) => cauCuaDong(k).map((c) => ({ c, k: k.trang, n: nghiaCau(c) })))
@@ -261,9 +265,11 @@ export async function POST(req: Request) {
     // Title cũ. Hết hạn ngay → lượt kế tiếp nhận bản mới. Chỉ chạy khi anh bấm Duyệt (vài lần/ngày) — chi phí như trước.
     revalidateTag("noi-dung", { expire: 0 });
     revalidateTag("listings", { expire: 0 });
-    await baoIndexNow(doi); // Bing và các máy tham gia IndexNow; Google đọc lastmod sitemap
+    await baoIndexNow(doi); // Bing và các máy tham gia IndexNow
+    // Google đọc lại sitemap (lastmod mới của trang đổi Title / trang mới) — chỉ khi có trang đổi
+    const google = doi.length ? await baoGoogleSitemap() : { ok: true, nhan: "Không trang nào đổi Title / URL" };
     // ds: URL mới / đổi Title — anh tự xin index Google (Search Console); trang bỏ khỏi kế hoạch không cần xin
-    return NextResponse.json({ ok: true, duyet: true, doi: doi.length, ds: doi.filter((t) => tuKhoaTrang[t]) });
+    return NextResponse.json({ ok: true, duyet: true, doi: doi.length, ds: doi.filter((t) => tuKhoaTrang[t]), google });
   }
   if (q.get("boNhap")) {
     await admin.from("site_content").delete().eq("key", KHOA_NHAP);
@@ -344,27 +350,27 @@ export async function PATCH(req: Request) {
     if (!url.startsWith("/") || url === "/") return loi("URL phải bắt đầu bằng /");
     if (kh.some((k) => k.trang === url && k.tang === "Trang")) return loi("URL này đã có trong kế hoạch");
     const title = String(t.title ?? "").replace(/\s+/g, " ").trim();
-    const tt = title && chuTitle(kh).get(nghiaCau(title));
-    if (tt) return loi(`Title này đã dùng ở ${tt} — mỗi trang một Title riêng`);
+    // TRÙNG LÀ CHẶN NGAY, CÒN LẠI KHÔNG CHẶN (anh 10/12/2026: "trùng là chặn ngay" · "cái gì cũng chặn thì sao mà làm"): câu đã thuộc trang
+    // khác (cùng nghĩa, cả hệ thống) → không thêm câu đó, báo lại; trang + các câu còn lại vẫn thêm. Title trùng chỉ báo, không chặn.
+    const tt = title ? chuTitle(kh).get(nghiaCau(title)) : undefined;
     const chu = await chuHeThong(kh, url);
-    const trung = [...tachCau(String(t.seed ?? "")), ...tachCau(String(t.longtail ?? "").replace(/;/g, "\n"))].filter((c) => chu.has(nghiaCau(c)));
-    if (trung.length) return loi(`${trung.length} câu đã thuộc trang khác — mỗi câu chỉ thuộc một trang. Bỏ các câu này (hoặc giữ ở trang mới bằng khung "Câu trùng") rồi thêm lại:\n${trung.slice(0, 15).map((c) => `"${c}" → ${chu.get(nghiaCau(c))}`).join("\n")}`);
+    const tachSeed = tachCau(String(t.seed ?? "")), tachLong = tachCau(String(t.longtail ?? "").replace(/;/g, "\n"));
+    const trung = [...tachSeed, ...tachLong].filter((c) => chu.has(nghiaCau(c))).map((c) => ({ cau: c, trang: chu.get(nghiaCau(c))! }));
+    const khongTrung = (ds: string[]) => ds.filter((c) => !chu.has(nghiaCau(c)));
     const kq = await kiemDuong(new URL(req.url).origin, url);
     if (!kq.ok) return loi(kq.nhan);
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
     // "+ Thêm trang dưới dòng này": ngay sau dòng anh bấm; không thì chỗ đúng theo nhóm
     const sauDong = t.sau ? kh.map((k) => k.trang).lastIndexOf(chuanUrl(String(t.sau))) : -1;
     kh.splice(sauDong >= 0 ? sauDong + 1 : viTriDung(kh, url, String(t.khuVuc ?? ""), String(t.loaiHinh ?? ""), /thuê/i.test(md) ? "thue" : "ban"), 0, { khuVuc: String(t.khuVuc ?? "").trim(), loaiHinh: String(t.loaiHinh ?? "").trim(), loiGoc: md, loTrinh: "", tang: "Trang", muc: /thuê/i.test(md) ? "thue" : "ban",
-      noi: String(t.khuVuc ?? "").trim(), loi: tachCau(String(t.seed ?? "")).join("\n"), longtail: tachCau(String(t.longtail ?? "").replace(/;/g, "\n")).join("\n"),
+      noi: String(t.khuVuc ?? "").trim(), loi: khongTrung(tachSeed).join("\n"), longtail: khongTrung(tachLong).join("\n"),
       dacDiem: "", nhom: "", google: 0, soTin: 0, title, trang: url, xin: "", chon: true });
-    return ghi({ them: true });
+    return ghi({ them: true, trung, titleTrung: tt || undefined });
   }
   if (b.giu) {
     const cau = String(b.giu.cau ?? "").trim(), o = chuanUrl(String(b.giu.trang ?? ""));
     if (!cau || !kh.some((k) => k.trang === o && k.tang === "Trang")) return loi("Thiếu câu hoặc trang");
-    // trang đang top để nguyên (anh 10/12/2026) — không rút câu khỏi trang top
-    const topCo = timTrung(kh).cau.find((g) => nghiaCau(g.cau) === nghiaCau(cau))?.trang.filter((t) => t !== o && trangTop(kh).has(t)) ?? [];
-    if (topCo.length) return loi(`Câu này đang ở trang top ${topCo.join(", ")} — trang top để nguyên, không rút câu. Giữ câu ở trang top.`);
+    // anh chọn tay "Giữ ở đây" → bỏ câu ở mọi trang khác, kể cả trang top (anh 10/12/2026: "xoá câu trùng thì thêm câu nơi khác phải được")
     return ghi({ giu: true, boO: giuCauO(kh, cau, o) });
   }
   if (b.giuGoiY) {
@@ -379,9 +385,9 @@ export async function PATCH(req: Request) {
   }
   if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
   // TRANG ĐANG TOP ĐỂ NGUYÊN (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): không xoá trang, không đổi
-  // URL / Title / loại / nơi / mục đích, không bỏ câu — chỉ thêm Seed / Longtail
-  if (trangTop(kh).has(trang) && (b.xoa || b.bo || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
-    return loi("Trang đang top — để nguyên (URL, Title, câu đang có). Chỉ thêm Seed / Longtail.");
+  // URL / Title / loại / nơi / mục đích — thêm / BỎ câu thì được (anh 10/12/2026: "tôi xoá câu trùng thì thêm câu nơi khác phải được")
+  if (trangTop(kh).has(trang) && (b.xoa || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
+    return loi("Trang đang top — để nguyên URL, Title. Thêm / bỏ câu Seed, Longtail thì được.");
   if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
   if (b.sua) {
     const s = b.sua;
@@ -392,7 +398,8 @@ export async function PATCH(req: Request) {
       if (moi !== trang) { const kq = await kiemDuong(new URL(req.url).origin, moi); if (!kq.ok) return loi(kq.nhan); }
       for (const k of dongCua) k.trang = moi;
     }
-    if (s.title !== undefined && s.title.trim()) { const tt = chuTitle(kh, trang).get(nghiaCau(s.title)); if (tt) return loi(`Title này đã dùng ở ${tt} — mỗi trang một Title riêng`); }
+    // Title trùng trang khác: vẫn lưu, chỉ báo (anh 10/12/2026: "chặn trùng là chặn trùng câu")
+    const titleTrung = s.title?.trim() ? chuTitle(kh, trang).get(nghiaCau(s.title)) : undefined;
     if (s.title !== undefined) { dongCua[0].title = s.title.replace(/\s+/g, " ").trim(); for (const k of dongCua.slice(1)) k.title = ""; }
     if (s.loaiHinh !== undefined) for (const k of dongCua) k.loaiHinh = s.loaiHinh.trim();
     if (s.khuVuc !== undefined) for (const k of dongCua) { k.khuVuc = s.khuVuc.trim(); k.noi = s.khuVuc.trim(); }
@@ -404,7 +411,7 @@ export async function PATCH(req: Request) {
       data.keHoach = conLai;
     }
     const d0 = dongCua[0];
-    return ghi({ sua: true, lech: giuSoCu(d0.trang) ? [] : lechVoiUrl(d0.trang, d0.title) });
+    return ghi({ sua: true, lech: [...(giuSoCu(d0.trang) ? [] : lechVoiUrl(d0.trang, d0.title)), ...(titleTrung ? [`Title cùng nghĩa với trang ${titleTrung}`] : [])] });
   }
   const bo = String(b.bo ?? "").trim().toLowerCase();
   if (bo) {
@@ -417,6 +424,8 @@ export async function PATCH(req: Request) {
   const co = new Set(dongCua.flatMap((k) => [...tachCau(k.longtail), ...tachCau(k.loi)]).map((x) => x.toLowerCase()));
   // không giới hạn số câu (anh 05/12/2026); câu trùng — với câu đã có hoặc trong cùng lần dán — chỉ giữ một
   // câu đã thuộc TRANG KHÁC (kể cả khác dấu) → không thêm, trả lại để anh thấy (10/12/2026)
+  // TRÙNG LÀ CHẶN NGAY (anh 10/12/2026: "trùng là chặn ngay" · "chặn trùng là chặn trùng câu"): câu đã thuộc trang khác (cùng nghĩa, cả hệ
+  // thống) → không thêm câu đó, báo ngay câu + trang đang chứa; các câu còn lại vẫn thêm. Ngoài câu trùng không chặn gì khác.
   const chu = await chuHeThong(kh, trang), trung: { cau: string; trang: string }[] = [];
   const moi = them.filter((x) => {
     const k = x.toLowerCase(); if (co.has(k)) return false;

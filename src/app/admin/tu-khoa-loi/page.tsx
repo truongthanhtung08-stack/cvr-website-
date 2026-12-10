@@ -99,7 +99,7 @@ export default function TuKhoaLoiPage() {
     const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
     setDangGui(false);
     if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-    setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap.` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
+    setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap · ${j.google?.nhan ?? ""}` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
     if (lenWeb) setVuaDuyet(j.ds ?? []);
   };
 
@@ -402,8 +402,13 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
     if (!v.trim() || dang) return; setDang(true);
     const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them: v, nhom }) })).json().catch(() => ({}));
     setDang(false); if (j.ok) { xong(j); setV(""); } else alert(j.message || "Không lưu được");
-    // câu đã thuộc trang khác (kể cả khác dấu) không thêm — báo để anh biết (10/12/2026)
-    if (j.ok && j.trung?.length) alert(`Đã thêm ${j.them} câu. ${j.trung.length} câu KHÔNG thêm vì đã thuộc trang khác:\n${(j.trung as { cau: string; trang: string }[]).slice(0, 15).map((x) => `"${x.cau}" → ${x.trang}`).join("\n")}`);
+    // câu đã thuộc trang khác (cùng nghĩa) không thêm — báo để anh biết (10/12/2026)
+    const ds = (x?: { cau: string; trang: string }[]) => (x ?? []).slice(0, 12).map((y) => `"${y.cau}" — ${y.trang}`).join("\n");
+    const jj = j as { ok?: boolean; them?: number; trung?: { cau: string; trang: string }[]; chuyen?: { cau: string; trang: string }[]; topCung?: { cau: string; trang: string }[] };
+    if (jj.ok && (jj.trung?.length || jj.chuyen?.length || jj.topCung?.length)) alert([`Đã thêm ${jj.them ?? 0} câu.`,
+      jj.chuyen?.length ? `${jj.chuyen.length} câu chuyển về trang này, bỏ ở trang cũ:\n${ds(jj.chuyen)}` : "",
+      jj.topCung?.length ? `${jj.topCung.length} câu cũng đang ở trang top (trang top giữ nguyên):\n${ds(jj.topCung)}` : "",
+      jj.trung?.length ? `${jj.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${ds(jj.trung)}` : ""].filter(Boolean).join("\n\n"));
   };
   return (
     // Ô nhiều dòng (anh 05/12/2026: "thêm nhiều câu Seed, Longtail một lần"): dán nhiều dòng là giữ nguyên từng dòng, mỗi dòng một câu;
@@ -533,8 +538,7 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
   const kiem = async (u = url) => { const j = await (await fetch(`/api/admin/tu-khoa-loi?kiem=${encodeURIComponent(u)}&title=${encodeURIComponent(v.title)}`)).json().catch(() => ({ ok: true, nhan: "Chưa kiểm được" })); setKq(j); return j; };
   const gui = async () => {
     // MỘT TRANG = URL + TITLE + NHÓM TỪ KHOÁ (anh 10/12/2026: "nhóm từ khoá đi bởi Trang - Title Google - URL phải đồng nhất")
-    if (!v.title.trim()) { alert("Cần Title Google"); return; }
-    if (!v.seed.trim()) { alert("Cần ít nhất một câu Seed — nhóm từ khoá đi cùng trang"); return; }
+    // Title / Seed để trống được — anh điền sau (anh 10/12/2026: "để trống từ khoá tôi điền vào" · "cái gì cũng chặn thì sao mà làm")
     if (noi === "@du-an" && !noiSlug) { alert("Gõ tên dự án"); return; }
     setDang(true);
     const k = await kiem();
@@ -542,6 +546,11 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
     if (k.lech?.length && !confirm(`Title lệch URL — khách bấm từ Google sẽ thấy tin khác Title:\n• ${k.lech.join("\n• ")}\n\nVẫn thêm?`)) { setDang(false); return; }
     const j = await vaNhap({ themDong: { khuVuc: T.ten, muc: v.muc === "thue" ? "Cho thuê" : "Mua bán", loaiHinh: L.ten.split(" › ").pop(), title: v.title, url, seed: v.seed, longtail: v.longtail } });
     setDang(false);
+    // trùng là chặn ngay: câu đã thuộc trang khác không thêm — báo câu + trang đang chứa; Title cùng nghĩa trang khác chỉ báo
+    const jt = j as { ok?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string };
+    if (jt.ok && (jt.trung?.length || jt.titleTrung)) alert([`Đã thêm trang ${url}.`,
+      jt.trung?.length ? `${jt.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${jt.trung.slice(0, 12).map((x) => `"${x.cau}" — ${x.trang}`).join("\n")}` : "",
+      jt.titleTrung ? `Title cùng nghĩa với trang ${jt.titleTrung} — nên sửa cho khác.` : ""].filter(Boolean).join("\n\n"));
     if (j.ok) xong();
   };
   const hop1 = "mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink";
