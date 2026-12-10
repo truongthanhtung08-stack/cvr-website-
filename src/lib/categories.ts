@@ -35,7 +35,7 @@ export const saleCategories: Category[] = [
     slug: "can-ho-chung-cu", label: "Căn hộ chung cư",
     h1: "Bán căn hộ chung cư", title: `Bán căn hộ chung cư`,
     desc: `Mua bán căn hộ chung cư — giá thật, hình thật, lọc theo khu vực, diện tích và mức giá.`,
-    types: ["Căn hộ", "Chung cư", "Căn hộ dịch vụ"],
+    types: ["Căn hộ", "Chung cư", "Căn hộ dịch vụ", "Condotel"],
   },
   {
     slug: "nha-rieng", label: "Nhà riêng",
@@ -135,7 +135,14 @@ export const rentCategories: Category[] = [
     slug: "can-ho-chung-cu", label: "Căn hộ chung cư",
     h1: "Cho thuê căn hộ chung cư", tuKhoa: "Cho thuê căn hộ", title: `Cho thuê căn hộ chung cư`,
     desc: `Cho thuê căn hộ chung cư — giá thuê theo tháng, đầy đủ nội thất, lọc theo khu vực.`,
-    types: ["Căn hộ", "Chung cư", "Căn hộ dịch vụ"],
+    types: ["Căn hộ", "Chung cư", "Căn hộ dịch vụ", "Condotel"],
+  },
+  {
+    // Condotel = loại con của Căn hộ chung cư (anh 10/12/2026)
+    slug: "condotel", label: "Condotel",
+    h1: "Cho thuê condotel", title: `Cho thuê condotel`,
+    desc: `Cho thuê condotel, căn hộ khách sạn.`,
+    types: ["Condotel"],
   },
   {
     slug: "nha-rieng", label: "Nhà riêng",
@@ -234,8 +241,8 @@ export const rentNhaPseo: Category = {
 // Trang NHÓM (chuẩn thống nhất 17/10/2026): gộp loại hình cùng nhóm — bấm nhóm ra mọi tin trong nhóm.
 export const saleNghiDuongPseo: Category = {
   slug: "nghi-duong", label: "BĐS nghỉ dưỡng", h1: "Bán bất động sản nghỉ dưỡng", tuKhoa: "Bán bất động sản nghỉ dưỡng",
-  title: "Bán bất động sản nghỉ dưỡng", desc: "Mua bán bất động sản nghỉ dưỡng: condotel, villa biển, homestay, farmstay, khu nghỉ dưỡng",
-  types: ["Villa / Biệt thự biển", "Condotel", "Homestay / Farmstay", "Khu nghỉ dưỡng"],
+  title: "Bán bất động sản nghỉ dưỡng", desc: "Mua bán bất động sản nghỉ dưỡng: villa biển, homestay, farmstay, khu nghỉ dưỡng",
+  types: ["Villa / Biệt thự biển", "Homestay / Farmstay", "Khu nghỉ dưỡng"],
 };
 export const rentVanPhongMatBangPseo: Category = {
   slug: "van-phong-mat-bang", label: "Văn phòng, mặt bằng", h1: "Cho thuê văn phòng, mặt bằng", tuKhoa: "Cho thuê văn phòng, mặt bằng",
