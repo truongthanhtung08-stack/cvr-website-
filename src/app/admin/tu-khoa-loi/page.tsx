@@ -469,7 +469,7 @@ function DanDaIndex({ xong }: { xong: () => void }) {
 function CauTrung({ trung, doi, nap }: { trung: Trung; doi: (t: Trung) => void; nap: () => void }) {
   const [tim, setTim] = useState(""); const [dang, setDang] = useState(false); const [bao, setBao] = useState("");
   const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-  const tuGiu = trung.cau.filter((g) => g.goiY && !g.trang.some((t) => t !== g.goiY && g.top.includes(t))).length;
+  const tuGiu = trung.cau.filter((g) => g.goiY).length;
   const hien = trung.cau.filter((g) => !tim || bo(`${g.cau} ${g.trang.join(" ")}`).includes(bo(tim)));
   const giu = async (cau: string, trang: string) => {
     const j = await vaNhap({ giu: { cau, trang } });

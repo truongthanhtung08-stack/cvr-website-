@@ -223,11 +223,8 @@ export async function POST(req: Request) {
     // TRANG ĐANG TOP (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá" — nhắc lại: "trang nào có top thì chỉ bổ sung,
     // không thay đổi"): giữ ĐÚNG Title đang chạy trên web (sửa Title ở bảng không lên web), đánh dấu top để trang xếp tin như cũ; Seed / Longtail thêm vẫn lên
     const topNhap = trangTop(nhap.keHoach ?? []);
-    for (const [t, x] of Object.entries(tuKhoaTrang)) {
-      if (!topNhap.has(t)) continue;
-      x.top = true;
-      if (cu[t]?.title) x.title = cu[t].title; else delete x.title;
-    }
+    // anh 10/12/2026 22:58: "không top gì hết" · "tao tự biết" — Title, từ khoá lên web ĐÚNG như bảng anh duyệt; dấu top chỉ để trang xếp tin như cũ
+    for (const [t, x] of Object.entries(tuKhoaTrang)) if (topNhap.has(t)) x.top = true;
     for (const [t, x] of Object.entries(tuKhoaTrang)) {
       const y = cu[t];
       // trang MỚI, đổi TITLE hoặc đổi TỪ KHOÁ (khối "Tìm kiếm phổ biến" trên trang đổi chữ) tính là đổi → ngày mới trong sitemap + báo Bing + báo Google
@@ -343,7 +340,7 @@ export async function PATCH(req: Request) {
       const s = loc(tachCau(String(t.seed ?? ""))), l = loc(tachCau(String(t.longtail ?? "").replace(/;/g, "\n")));
       daCo[0].loi = [daCo[0].loi, ...s].filter(Boolean).join("\n");
       daCo[0].longtail = [daCo[0].longtail, ...l].filter(Boolean).join("\n");
-      if (title && !trangTop(kh).has(url)) { daCo[0].title = title; for (const k of daCo.slice(1)) k.title = ""; }
+      if (title) { daCo[0].title = title; for (const k of daCo.slice(1)) k.title = ""; } // anh ghi Title là nhận, kể cả trang top (anh 10/12 22:55)
       return ghi({ them: true, gop: true, trung });
     }
     // TRÙNG LÀ CHẶN NGAY, CÒN LẠI KHÔNG CHẶN (anh 10/12/2026: "trùng là chặn ngay" · "cái gì cũng chặn thì sao mà làm"): câu đã thuộc trang
@@ -364,25 +361,19 @@ export async function PATCH(req: Request) {
   if (b.giu) {
     const cau = String(b.giu.cau ?? "").trim(), o = chuanUrl(String(b.giu.trang ?? ""));
     if (!cau || !kh.some((k) => k.trang === o && k.tang === "Trang")) return loi("Thiếu câu hoặc trang");
-    // anh chọn tay "Giữ ở đây" → bỏ câu ở các trang khác, TRỪ trang top (anh 10/12/2026: "trang top tôi chỉ bổ sung từ khoá, không bỏ")
-    return ghi({ giu: true, boO: giuCauO(kh, cau, o, trangTop(kh)) });
+    // anh chọn tay "Giữ ở đây" → bỏ câu ở các trang khác, kể cả trang top (anh 10/12/2026 22:58: "không top gì hết")
+    return ghi({ giu: true, boO: giuCauO(kh, cau, o) });
   }
   if (b.giuGoiY) {
-    const top = trangTop(kh);
-    let cau = 0, boQua = 0, boO = 0;
+    let cau = 0, boO = 0; const boQua = 0;
     for (const g of timTrung(kh).cau) {
       if (!g.goiY) continue;
-      if (g.trang.some((t) => t !== g.goiY && top.has(t))) { boQua++; continue; }
       boO += giuCauO(kh, g.cau, g.goiY); cau++;
     }
     return ghi({ cau, boQua, boO });
   }
   if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
-  // TRANG ĐANG TOP ĐỂ NGUYÊN (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): không xoá trang, không đổi
-  // URL / Title / loại / nơi / mục đích; máy KHÔNG TỰ BỎ câu ở trang top (Duyệt, nạp tệp) — anh TỰ bấm × bỏ câu thì bỏ (anh 10/12/2026:
-  // "thêm cũng không được, xoá cũng không xong thì làm sao")
-  if (trangTop(kh).has(trang) && (b.xoa || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
-    return loi("Trang đang top — để nguyên URL, Title. Câu Seed, Longtail thêm / bỏ được.");
+  // ANH LÀM GÌ CŨNG ĐƯỢC (anh 10/12/2026 22:55: "tao làm gì thì cũng phải được" · "cấm chặn tao"): trang top cũng xoá / đổi URL, Title được trên Admin
   if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
   if (b.sua) {
     const s = b.sua;
