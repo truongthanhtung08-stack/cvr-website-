@@ -14,6 +14,16 @@ async function kiemNoiHayDuAn() {
     || duAn.some((d) => d.slug === slug); // slug dự án là duy nhất; địa chỉ hồ sơ có thể còn ghi tỉnh cũ
 }
 
+/** Tên phường / xã THẬT của tỉnh theo danh mục hành chính mới — trang phường chưa có tin vẫn mở (anh 10/12/2026: "phải mở, dù là không tin") */
+export const phuongTheoDanhMuc = (tinh: KhuVuc, slug: string): string | undefined =>
+  (provincesNew.find((p) => p.name === tinh.name)?.wards ?? []).find((w) => slugKhuVuc(w) === slug);
+
+/** Dự án THẬT theo hồ sơ Admin (slug duy nhất) — trang dự án chưa có tin vẫn mở */
+export async function duAnTheoHoSo(): Promise<(slug: string) => { slug: string; ten: string } | undefined> {
+  const duAn = await getProjects().catch(() => []);
+  return (slug) => { const d = duAn.find((x) => x.slug === slug); return d ? { slug: d.slug, ten: d.name } : undefined; };
+}
+
 /** Trang cha để chuyển tạm khi URL đúng cấu trúc mà chưa có tin; null = URL sai (404). */
 export async function trangChaKhiChuaCoTin(muc: Muc, loai: string, rest: string[]): Promise<string | null> {
   return trangChaChuaCoTin(muc, loai, rest, await kiemNoiHayDuAn());

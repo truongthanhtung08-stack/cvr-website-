@@ -462,7 +462,10 @@ function timPhuong(tin: Listing[], tinh: KhuVuc, slug: string): string | null {
   return null;
 }
 
-export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: Listing[]): DieuKien | null {
+// phuongMoi: tên phường / xã theo danh mục hành chính mới (trangCha.ts) — trang phường chưa có tin vẫn mở (anh 10/12/2026)
+// duAnMoi: dự án theo hồ sơ Admin — trang dự án chưa có tin vẫn mở
+export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: Listing[], phuongMoi?: (tinh: KhuVuc, slug: string) => string | undefined,
+  duAnMoi?: (slug: string) => { slug: string; ten: string } | undefined): DieuKien | null {
   const cat = findCategory(danhMuc(muc), loai);
   if (cat) {
     if (rest.length < 1 || rest.length > 2) return null;
@@ -482,9 +485,9 @@ export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: List
     }
     const tp = timThanhPho(tinh, s);
     if (tp) return { muc, tinh, cat, thanhPho: tp };
-    const phuong = timPhuong(tin, tinh, s);
+    const phuong = timPhuong(tin, tinh, s) ?? phuongMoi?.(tinh, s);
     if (phuong) return { muc, tinh, cat, phuong };
-    const da = timDuAn(tin, muc, tinh, cat, s);
+    const da = timDuAn(tin, muc, tinh, cat, s) ?? duAnMoi?.(s);
     return da ? { muc, tinh, cat, duAn: da } : null;
   }
   const tinh = timKhuVuc(loai);
@@ -506,7 +509,7 @@ export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: List
   if (ddTinh) return { muc, tinh, dacDiem: ddTinh };
   const tp = timThanhPho(tinh, rest[0]);
   if (tp) return { muc, tinh, thanhPho: tp };
-  const phuong = timPhuong(tin, tinh, rest[0]);
+  const phuong = timPhuong(tin, tinh, rest[0]) ?? phuongMoi?.(tinh, rest[0]);
   return phuong ? { muc, tinh, phuong } : null;
 }
 

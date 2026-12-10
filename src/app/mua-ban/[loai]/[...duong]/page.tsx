@@ -3,14 +3,14 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import TrangPseo, { metadataPseo } from "@/components/TrangPseo";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { giaiMaDanhSach, trangGomVe, trangIndex } from "@/lib/pseo";
-import { trangChaKhiChuaCoTin, trangChaNeuRong } from "@/lib/trangCha";
+import { trangChaKhiChuaCoTin, phuongTheoDanhMuc, duAnTheoHoSo } from "@/lib/trangCha";
 
 // pSEO Template 1 — /mua-ban/<loại>/<tỉnh>[/<phường | mức giá | pháp lý | phòng ngủ>] và /mua-ban/<tỉnh>/<phường>
 // Luật lập chỉ mục + tiêu đề: src/lib/pseo.ts.
 
 async function dieuKien(loai: string, duong: string[]) {
-  const [con, het] = await Promise.all([getListings().catch(() => []), getListingsHetHan().catch(() => [])]);
-  return giaiMaDanhSach("ban", loai, duong, [...con, ...het]);
+  const [con, het, duAn] = await Promise.all([getListings().catch(() => []), getListingsHetHan().catch(() => []), duAnTheoHoSo()]);
+  return giaiMaDanhSach("ban", loai, duong, [...con, ...het], phuongTheoDanhMuc, duAn);
 }
 
 // Dựng sẵn trang đã qua cổng chất lượng; trang khác dựng khi có khách vào.
@@ -40,7 +40,6 @@ export default async function Page({ params }: { params: Promise<{ loai: string;
   }
   const ve = trangGomVe(dk); // giảm giá mạnh / cần bán gấp → trang giá rẻ (pseo.ts GOM_VE_GIA_RE)
   if (ve) permanentRedirect(ve);
-  const rong = await trangChaNeuRong(dk); // đúng trục mà 0 tin (cả tin hết hạn) → tạm về trang cha
-  if (rong) redirect(rong);
+  // 0 tin vẫn MỞ trang, tin hiện theo bộ lọc (tương đối → liên quan) — không chuyển về trang cha (anh 10/12/2026: "phải mở, dù là không tin")
   return <TrangPseo dk={dk} />;
 }
