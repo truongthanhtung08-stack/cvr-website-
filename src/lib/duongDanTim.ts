@@ -86,7 +86,7 @@ export function duongDanTuCau(mucTab: "ban" | "thue", raw: string): string | nul
     "Biệt thự": { ban: "biet-thu-lien-ke", thue: "biet-thu-lien-ke" },
     "Shophouse": { ban: "shophouse", thue: "shophouse" },
     "Đất nền": { ban: "dat", thue: "kho-nha-xuong" },
-    "Condotel": { ban: "condotel" },
+    "Condotel": { ban: "condotel", thue: "condotel" },
     "Đất khác": { ban: "dat-nong-nghiep" },
     "Homestay": { ban: "homestay-farmstay", thue: "homestay-farmstay" },
     "Khu nghỉ dưỡng": { ban: "khu-nghi-duong" },
