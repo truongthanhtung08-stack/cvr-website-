@@ -306,7 +306,7 @@ export const MAX_LOCATIONS = 5;
 // [nhãn, các cách gõ không dấu]
 export const DAC_DIEM: [string, string[]][] = [
   // NHÓM BIỂN gom một nút = hợp các trang biển (pseo.DAC_DIEM gan-bien · view-bien · ven-bien · truc-dien-bien) — thêm "cách biển", "nhìn biển" (10/12/2026)
-  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien", "cach bien", "nhin bien"]],
+  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien", "nhin bien"]],
   ["view sông", ["view song", "ven song", "mat song", "song han", "view song han"]],
   ["mới xây", ["moi xay", "moi 100", "xay moi", "moi hoan thien", "nha moi"]],
   ["full nội thất", ["full noi that", "day du noi that", "noi that cao cap", "co noi that"]],
@@ -338,8 +338,21 @@ export function dacDiemChoLoai(types: string[], dangChon: string[] = []): string
 }
 const tuKhoaDD = new Map(DAC_DIEM);
 /** Tin có đặc điểm này không — đọc tiêu đề + mô tả + các ô ghi tự do */
+/** "CÁCH BIỂN …" CHỈ LÀ GẦN BIỂN KHI TRONG 1 KM (anh 10/12/2026: nhóm biển "quá rộng" — "cách biển Mỹ Khê 4 km" không phải gần biển). Không ghi số
+ *  ("cách biển vài bước") vẫn tính. MỘT luật cho trang URL (pseo gần biển), nút Lọc thêm "view biển" và cách xếp tin trang biển. */
+export function cachBienGan(text: string): boolean {
+  const t = text.toLowerCase();
+  for (const m of t.matchAll(/cách\s+(?:bãi\s+)?biển([^.;\n]{0,25})/g)) {
+    const so = /(\d+(?:[.,]\d+)?)\s*(km|m\b|mét)/.exec(m[1]);
+    if (!so) return true;
+    const met = parseFloat(so[1].replace(",", ".")) * (so[2] === "km" ? 1000 : 1);
+    if (met <= 1000) return true;
+  }
+  return false;
+}
 export function coDacDiem(l: { title: string; desc?: string; searchText?: string }, nhan: string): boolean {
   if (nhan === "giá rẻ") return true; // phân khúc giá — locDanhSach xử lý, không phải chữ trong tin
+  if (nhan === "view biển" && cachBienGan(`${l.title} ${l.desc ?? ""}`)) return true;
   const nd = ` ${normalizeVi(`${l.title} ${l.desc ?? ""} ${l.searchText ?? ""}`).replace(/[^a-z0-9]+/g, " ")} `;
   return (tuKhoaDD.get(nhan) ?? [normalizeVi(nhan)]).some((k) => nd.includes(` ${k} `));
 }

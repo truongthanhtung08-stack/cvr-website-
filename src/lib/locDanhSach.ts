@@ -1,5 +1,5 @@
 import type { Listing } from "@/lib/data";
-import { sortListings, applyFilters, hasActiveFilters, emptyFilters, normalizeVi, matchType, dacDiemOptions, typeGroupsFor, coDacDiem as coDacDiemTin, type Filters, type SortKey } from "@/lib/filters";
+import { sortListings, applyFilters, hasActiveFilters, emptyFilters, normalizeVi, matchType, dacDiemOptions, typeGroupsFor, coDacDiem as coDacDiemTin, cachBienGan, type Filters, type SortKey } from "@/lib/filters";
 import { smartFilter, smartSearch, parseQuery, coKhopTieuChi, chuChuaHieu } from "@/lib/smartSearch";
 import { nhanDoiHienThi } from "@/lib/nhanDoiHienThi";
 import { locTuCau } from "@/lib/locTuCau";
@@ -462,15 +462,15 @@ export function locDanhSach(
     ketQua = moi;
   };
   // TRANG GIÁ RẺ (anh 10/12/2026: "giá rẻ thì sắp xếp theo giá, cập nhật tin có giá rẻ thì sắp xếp lên và tin giá rẻ nhất để chỉ 7 ngày (nếu
-  // không có tin mới thay thế), còn lại sắp xếp cập nhật theo thời gian đăng"): ① tin thuộc phân khúc rẻ (1/3 giá thấp nhất) đăng / đẩy trong
-  // 7 ngày, giá thấp → cao · 7 ngày qua không có tin rẻ mới thì tin rẻ nhất giữ đầu trang ② tin rẻ còn lại ③ tin khác — ② ③ theo ngày đăng
-  // mới nhất. Chỉ khi khách chưa gõ chữ, chưa tự chọn cách xếp (trang giá rẻ, bộ lọc chọn "giá rẻ").
+  // không có tin mới thay thế), còn lại sắp xếp cập nhật theo thời gian đăng"): ① tin rẻ NHẤT trong các tin rẻ (giá/m² dưới trung bình) đăng /
+  // đẩy ≤ 7 ngày ② tin rẻ còn lại ③ tin khác — ② ③ theo ngày đăng mới nhất. Chỉ khi khách chưa gõ chữ, chưa tự chọn cách xếp (trang giá rẻ, bộ lọc chọn "giá rẻ").
   if (timRe && laRe && xepMacDinh && !coTuKhoa && !timTrungTam) {
     const la = laRe, nay = Date.now(), gia = (l: Listing) => l.priceVnd || Number.MAX_SAFE_INTEGER;
     xepNhomKhop((ds) => {
       const re = ds.filter(la), khac = ds.filter((l) => !la(l));
-      let dau = re.filter((l) => nay - ngayTin(l) <= 7 * 864e5).sort((a, b) => gia(a) - gia(b));
-      if (!dau.length && re.length) dau = [[...re].sort((a, b) => gia(a) - gia(b))[0]];
+      // TIN RẺ NHẤT CHỈ ĐỨNG ĐẦU 7 NGÀY (anh 10/12/2026: "tin rẻ nhất chỉ có được 7 ngày thôi, còn lại cập nhật giá rẻ theo ngày đăng — không phải
+      // 1 tin cả 3 tháng cứ hiện trên top"): tin rẻ nhất trong các tin rẻ đăng / đẩy ≤ 7 ngày đứng đầu; quá 7 ngày không còn ưu tiên, mọi tin rẻ theo ngày đăng
+      const dau = re.filter((l) => nay - ngayTin(l) <= 7 * 864e5).sort((a, b) => gia(a) - gia(b)).slice(0, 1);
       const moiNhat = (a: Listing, b: Listing) => ngayTin(b) - ngayTin(a);
       const xep = [...dau, ...re.filter((l) => !dau.includes(l)).sort(moiNhat), ...khac.sort(moiNhat)];
       // trang "giá tốt" (cùng phân khúc giá rẻ): tin GHI ĐÚNG chữ của trang đứng đầu, rồi tới tin rẻ — anh 10/12/2026 "sắp xếp kết quả cho đúng"
@@ -490,12 +490,14 @@ export function locDanhSach(
     // đặc điểm riêng của trang (không có thì chính nhãn đã chọn) + cách viết cùng nghĩa — đúng định nghĩa trang ở pseo.DAC_DIEM
     // ĐÚNG chữ trang URL dò trong tin (pseo.DAC_DIEM — anh 10/12/2026 "biển là theo biển", "sắp xếp kết quả cho đúng"): tin thuộc trang luôn đứng trên
     const CUNG_NGHIA: Record<string, string[]> = {
-      "gần biển": ["sát biển", "cách biển", "ven biển", "view biển", "hướng biển", "mặt biển"], "ven biển": ["sát biển"],
+      "gần biển": ["sát biển", "ven biển", "view biển", "hướng biển", "mặt biển"], "ven biển": ["sát biển"],
       "view biển": ["hướng biển", "nhìn biển", "view trực diện biển"], "có hồ bơi": ["hồ bơi", "bể bơi"], "view sông Hàn": ["sông hàn"],
       "studio": ["căn hộ mini", "chung cư mini"], "full nội thất": ["đầy đủ nội thất", "nội thất đầy đủ", "full đồ"],
     };
     const dung = (filters.dacDiemTrang ? [filters.dacDiemTrang] : ddTim).flatMap((d) => [d, ...(CUNG_NGHIA[d] ?? [])]).map(cum);
-    const ghiDung = (s: string) => { const c = cum(s); return dung.some((d) => c.includes(d)); };
+    // "cách biển" chỉ là gần biển khi trong 1 km (cachBienGan — một luật với trang URL)
+    const ganBienTrang = (filters.dacDiemTrang ?? "") === "gần biển";
+    const ghiDung = (s: string) => { const c = cum(s); return dung.some((d) => c.includes(d)) || (ganBienTrang && cachBienGan(s)); };
     // tiêu đề nói BIỂN: mọi cách viết có chữ "biển" có dấu ("trực diện biển", "biển Mỹ Khê"…) — không lẫn "Biên" (Biên Hòa) như khi bỏ dấu
     const tieuDeBien = (l: Listing) => /biển/.test(l.title.normalize("NFC").toLowerCase());
     const tieuDeNhom = (l: Listing) => (bien && tieuDeBien(l)) || ddTim.some((d) => coDacDiemTin({ title: l.title }, d));
