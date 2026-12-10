@@ -317,7 +317,8 @@ export async function PATCH(req: Request) {
   const data = (await docBan(admin, KHOA_NHAP)) ?? (await docBan(admin, KHOA));
   if (!data) return loi("Chưa nạp tệp từ khoá");
   const kh = (data.keHoach ??= []);
-  const chuanUrl = (u: string) => (u.trim().replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "").replace(/\/+$/, "") || "/");
+  // URL anh gõ thiếu dấu / đầu thì máy tự thêm, không báo lỗi (anh 10/12/2026: "cấm chặn dưới mọi hình thức")
+  const chuanUrl = (u: string) => { const x = u.trim().replace(/^https?:\/\/(www\.)?coastalland\.vn/i, "").replace(/\/+$/, ""); return x.startsWith("/") ? x : `/${x}`; };
   const trang = chuanUrl(String(b.trang ?? ""));
   const dongCua = kh.filter((k) => k.trang === trang && k.tang === "Trang");
   const ghi = async (extra: Record<string, unknown> = {}) => {
@@ -328,7 +329,7 @@ export async function PATCH(req: Request) {
   };
   if (b.themDong) {
     const t = b.themDong, url = chuanUrl(String(t.url ?? ""));
-    if (!url.startsWith("/") || url === "/") return loi("URL phải bắt đầu bằng /");
+    if (url === "/") return loi("Chưa ghi URL");
     const title = String(t.title ?? "").replace(/\s+/g, " ").trim();
     // URL ĐÃ CÓ → THÊM câu (và Title, trừ trang top) vào trang đó, không chặn (anh 10/12/2026: "tao thêm không được, sửa cũng không được")
     const daCo = kh.filter((k) => k.trang === url && k.tang === "Trang");
@@ -379,7 +380,7 @@ export async function PATCH(req: Request) {
     const s = b.sua;
     if (s.url !== undefined) {
       const moi = chuanUrl(s.url);
-      if (!moi.startsWith("/") || moi === "/") return loi("URL phải bắt đầu bằng /");
+      if (moi === "/") return loi("Chưa ghi URL");
       // đổi URL: không chặn URL 404 hay URL đã có ở dòng khác (anh 10/12/2026 22:50) — một URL nhiều dòng thì web gộp câu
       for (const k of dongCua) k.trang = moi;
     }
