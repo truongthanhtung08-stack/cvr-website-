@@ -64,6 +64,18 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 4. Google: ANH tự xin index trong Search Console (Claude CẤM xin) — ưu tiên trang vừa sửa có lượng traffic / hiển thị cao; ghi trạng thái trên Admin.
 5. Trang top (giuSoCu / TRANG_TOP) giữ Title cũ — Admin hiện chữ vàng "Web đang: …".
 
+## ⏳ 10/12/2026 TRƯA — 4 COMMIT CHƯA PUSH (f05beea6 · 2b7392df · c490c761, nhánh seo/chong-trung-tu-khoa → main), anh tắt máy
+Đã làm (tsc qua; build f05beea6 qua đủ 1.385 trang; build c490c761 biên dịch + kiểm kiểu qua, chưa dựng xong trang): Duyệt KHÔNG bao giờ bị chặn —
+câu trùng mới (cả hệ thống, theo nghĩa) tự bỏ ở trang đặt sau, giữ ở trang đang có trên web, cả khi nạp tệp (boCauTrungMoi, tuKhoaTrung.ts) ·
+Title Admin lên web cho MỌI trang kể cả trang top (/mua-ban/da-nang) — sau Push anh phải Duyệt lại thì Title trang top mới đổi · một luật giá rẻ
+(giá/m² dưới TB cùng mục + tỉnh + loại, src/lib/giaRe.ts) cho trang URL + bộ lọc · trang giá rẻ: tin rẻ nhất chỉ đứng đầu 7 ngày, còn lại theo ngày
+đăng · Lọc thêm thêm chính chủ, nguyên căn, hồ bơi, studio · trang đặc điểm xếp tin ghi đúng chữ (tiêu đề + mô tả, không searchText) lên trước ·
+gần biển: "cách biển" chỉ khi ≤ 1 km (cachBienGan) · bỏ nút Tạo khung trang (anh tự tạo Trang – Title – URL) · Nơi (phường) chỉ cho loại cha.
+Đo: 32.151 URL đúng cấu trúc 8 tỉnh, 0 lỗi 404 · 426 trang có tin: 411 đúng thứ tự, 15 lệch 1–2 tin do dữ liệu tin (quận cũ, loại hình lạ).
+**Việc tiếp:** anh gõ "Push" → push → kiểm 613 URL trên web thật (scratchpad kiem-613.cjs, đối số 2 = https://coastalland.vn) → anh Duyệt lại.
+Google đọc lại sitemap qua API: mã có (baoGoogleSitemap), cần anh cài khoá GOOGLE_SA_EMAIL / GOOGLE_SA_KEY trên Vercel + thêm email khoá làm Owner Search Console.
+Trang 0 tin vẫn tạm về trang cha (luật 04/12) — anh nói "không tin hiện liên quan", chưa đổi, hỏi anh trước.
+
 ## ⏳ BÀN GIAO SEO 04/12/2026 (phiên 80cc6779, anh: "bàn giao")
 **Luật anh chốt 04/12 (đọc, đừng hỏi lại):** ① Title Google / H1 / tiêu đề trang = NGUYÊN VĂN cột Title tệp `Keyword Stats 2026-11-29 at 11_19_35_1.xlsx`
 (8 sheet tỉnh), mỗi URL một Title, đúng URL tệp ghi — không tự bỏ / thêm chữ ("lựa chọn cái gì", "đưa hết vào như file") · ② mọi loại hình có CẢ câu
