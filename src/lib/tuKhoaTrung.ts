@@ -131,7 +131,7 @@ export function boCauTrungMoi(nhap: DongKeHoach[], web: DongKeHoach[], them: Map
   // câu là câu LÕI tự có của trang web khác (H1 công thức, trang chưa có dòng trong bảng) → bỏ ở trang đặt sai
   if (them.size) for (const k of nhap) {
     if (!laTrang(k)) continue;
-    for (const c of cauCuaDong(k)) { const o = them.get(nghiaCau(c)); if (o && o !== k.trang && !trangWeb.get(nghiaCau(c))?.has(k.trang)) { giuCauO(nhap, c, o); bo.push({ cau: c, trang: [k.trang], goiY: o }); } }
+    for (const c of cauCuaDong(k)) { const o = them.get(nghiaCau(c)); if (o && o !== k.trang && !trangWeb.get(nghiaCau(c))?.has(k.trang)) { giuCauO(nhap, c, o, trangWeb.get(nghiaCau(c))); bo.push({ cau: c, trang: [k.trang], goiY: o }); } }
   }
   return bo;
 }

@@ -245,8 +245,10 @@ export async function POST(req: Request) {
     }
     for (const [t, x] of Object.entries(tuKhoaTrang)) {
       const y = cu[t];
-      // chỉ trang MỚI (URL mới) hoặc đổi TITLE mới tính là đổi (anh 05/12/2026: "thay đổi URL, Trang, Title thì mới index lại; bổ sung từ khoá thì không")
-      const giong = !!y && (y.title ?? "") === (x.title ?? "");
+      // trang MỚI, đổi TITLE hoặc đổi TỪ KHOÁ (khối "Tìm kiếm phổ biến" trên trang đổi chữ) tính là đổi → ngày mới trong sitemap + báo Bing + báo Google
+      // đọc lại (anh 10/12/2026: "trang top chỉ bổ sung thêm từ khoá — cái cần là kết nối API để gọi Google nó cập nhật"; thay luật 05/12)
+      const cungTu = (m?: string[]) => [...new Set((m ?? []).map((z) => z.toLowerCase()))].sort().join("\n");
+      const giong = !!y && (y.title ?? "") === (x.title ?? "") && cungTu(y.ds) === cungTu(x.ds);
       x.ngay = giong ? y.ngay : nay;
       if (!giong) doi.push(t);
     }
@@ -366,8 +368,8 @@ export async function PATCH(req: Request) {
   if (b.giu) {
     const cau = String(b.giu.cau ?? "").trim(), o = chuanUrl(String(b.giu.trang ?? ""));
     if (!cau || !kh.some((k) => k.trang === o && k.tang === "Trang")) return loi("Thiếu câu hoặc trang");
-    // anh chọn tay "Giữ ở đây" → bỏ câu ở mọi trang khác, kể cả trang top (anh 10/12/2026: "xoá câu trùng thì thêm câu nơi khác phải được")
-    return ghi({ giu: true, boO: giuCauO(kh, cau, o) });
+    // anh chọn tay "Giữ ở đây" → bỏ câu ở các trang khác, TRỪ trang top (anh 10/12/2026: "trang top tôi chỉ bổ sung từ khoá, không bỏ")
+    return ghi({ giu: true, boO: giuCauO(kh, cau, o, trangTop(kh)) });
   }
   if (b.giuGoiY) {
     const top = trangTop(kh);
@@ -381,9 +383,9 @@ export async function PATCH(req: Request) {
   }
   if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
   // TRANG ĐANG TOP ĐỂ NGUYÊN (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): không xoá trang, không đổi
-  // URL / Title / loại / nơi / mục đích — thêm / BỎ câu thì được (anh 10/12/2026: "tôi xoá câu trùng thì thêm câu nơi khác phải được")
-  if (trangTop(kh).has(trang) && (b.xoa || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
-    return loi("Trang đang top — để nguyên URL, Title. Thêm / bỏ câu Seed, Longtail thì được.");
+  // URL / Title / loại / nơi / mục đích, KHÔNG BỎ câu — chỉ THÊM câu Seed, Longtail (anh 10/12/2026: "tôi chỉ bổ sung từ khoá. không bỏ")
+  if (trangTop(kh).has(trang) && (b.xoa || String(b.bo ?? "").trim() || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
+    return loi("Trang đang top — để nguyên URL, Title, câu đang có. Chỉ thêm câu Seed, Longtail.");
   if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
   if (b.sua) {
     const s = b.sua;
