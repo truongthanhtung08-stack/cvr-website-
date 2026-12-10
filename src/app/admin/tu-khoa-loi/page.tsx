@@ -295,9 +295,10 @@ export default function TuKhoaLoiPage() {
                 </button>
               ))}
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
+              {gon8 && khung && <TaoKhung khung={khung} xong={napHienTai} />}
               {gon8 && khung && <button type="button" onClick={() => setThemTrang((x) => !x)} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white">+ Thêm trang</button>}
             </div>
-            {gon8 && <p className="mt-2 text-xs text-cvr-muted">Xếp theo cấu trúc web: Tỉnh → Mua bán / Cho thuê → loại hình tổng (Nhà đất · Nhà · Đất · Căn hộ chung cư) → loại hình con → trong mỗi loại: trang lõi → thành phố → phường/xã → dự án → đặc điểm. Mỗi trang một URL, một Title, một nhóm từ khoá riêng.</p>}
+            {gon8 && <p className="mt-2 text-xs text-cvr-muted">Xếp theo cấu trúc web: Tỉnh → Mua bán / Cho thuê → Nhà đất (tổng: /mua-ban/&lt;tỉnh&gt;) → Nhà + các loại nhà → Đất + các loại đất → Căn hộ chung cư → loại hình khác → trong mỗi loại: trang lõi → thành phố → phường/xã → dự án → đặc điểm. Mỗi trang một URL, một Title, một nhóm từ khoá riêng. Dòng chưa có Title / từ khoá chưa lên web.</p>}
             {themTrang && khung && <ThemTrang khung={khung} xong={() => { setThemTrang(false); napHienTai(); }} />}
             <div className="mt-3 overflow-x-auto">
               <table className={`w-full text-sm ${gon8 ? "table-fixed" : "min-w-[860px]"}`}>
@@ -319,7 +320,7 @@ export default function TuKhoaLoiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
+                  {hien.slice(0, gon8 ? 6000 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
                     {(i === 0 || nhomCua(a[i - 1]) !== nhomCua(d)) && (
                       <tr className="bg-cvr-surface"><td colSpan={4} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{nhomCua(d)}
@@ -377,7 +378,7 @@ export default function TuKhoaLoiPage() {
                 </tbody>
               </table>
               {!hien.length && <p className="py-4 text-center text-sm text-cvr-muted">Không có dòng nào.</p>}
-              {hien.length > 400 && <p className="py-3 text-center text-xs text-cvr-muted">Đang hiện 400 / {hien.length} dòng — gõ ô tìm để thu hẹp.</p>}
+              {hien.length > (gon8 ? 6000 : 400) && <p className="py-3 text-center text-xs text-cvr-muted">Đang hiện {gon8 ? 6000 : 400} / {hien.length} dòng — gõ ô tìm để thu hẹp.</p>}
             </div>
           </div>
         );
@@ -392,6 +393,26 @@ export default function TuKhoaLoiPage() {
         </details>
       )}
     </div>
+  );
+}
+
+// TẠO KHUNG TRANG MỘT TỈNH (anh 10/12/2026: "làm cho Đà Nẵng trước" · "tạo hết trang, để trống từ khoá tôi điền"): thêm vào bảng mọi URL
+// đúng cấu trúc web của tỉnh mà bảng chưa có — Title, Seed, Longtail để trống; dòng trống chưa lên web tới khi anh điền + Duyệt.
+function TaoKhung({ khung, xong }: { khung: Khung; xong: () => void }) {
+  const [tinh, setTinh] = useState("da-nang"); const [dang, setDang] = useState(false);
+  const tao = async () => {
+    const ten = khung.tinh.find((t) => t.slug === tinh)?.ten ?? tinh;
+    if (!confirm(`Tạo đủ trang ${ten} theo cấu trúc (Mua bán, Cho thuê · mọi loại hình · phường/xã · đặc điểm)? Title, từ khoá để trống — anh điền rồi Duyệt mới lên web.`)) return;
+    setDang(true); const j = await vaNhap({ taoKhung: { tinh } }) as { ok?: boolean; them?: number; tong?: number }; setDang(false);
+    if (j.ok) { alert(`${ten}: thêm ${j.them ?? 0} trang mới vào bảng (cấu trúc ${j.tong ?? 0} trang, ${(j.tong ?? 0) - (j.them ?? 0)} trang đã có).`); xong(); }
+  };
+  return (
+    <span className="inline-flex items-center gap-1">
+      <select value={tinh} onChange={(e) => setTinh(e.target.value)} className="rounded-lg border border-cvr-line px-2 py-1.5 text-sm">
+        {khung.tinh.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}
+      </select>
+      <button type="button" disabled={dang} onClick={tao} className="rounded-lg border border-cvr-ink px-3 py-1.5 text-sm font-semibold text-cvr-ink disabled:opacity-50">{dang ? "Đang tạo…" : "Tạo khung trang"}</button>
+    </span>
   );
 }
 

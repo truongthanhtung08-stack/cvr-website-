@@ -9,7 +9,7 @@ import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinInd
 import { baoIndexNow } from "@/lib/indexNow";
 import { nghiaCau, chuCau, chuTitle, timTrung, trungMoi, giuCauO, cauCuaDong } from "@/lib/tuKhoaTrung";
 import { baoGoogleSitemap } from "@/lib/baoGoogleSitemap";
-import { khungTrang, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
+import { khungTrang, khungUrlTinh, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
 
 // ============================================================================
 // TỪ KHOÁ LÕI — API CHỈ DÀNH CHO ADMIN (anh 09/11/2026: "chỉnh bảng – lưu – tải lên là web tự cập nhật")
@@ -150,7 +150,10 @@ function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
     if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
     gop.set(k.trang, g);
   }
-  return Object.fromEntries([...gop].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
+  // DÒNG KHUNG TRỐNG (dòng tạo sẵn theo cấu trúc, chưa Title + chưa câu nào — anh 10/12/2026: "tạo trang, để trống từ khoá tôi điền vào") KHÔNG lên web:
+  // web mở cho Google mọi trang có trong bảng từ khoá (pseo ⑨) → khung trống lên là mở hàng trăm trang mỏng. Anh điền rồi Duyệt mới lên.
+  return Object.fromEntries([...gop].filter(([t, g]) => g.loi || g.ds.size || g.title || !keHoach.some((k) => k.trang === t && k.tang === "Trang" && k.khung))
+    .map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
 }
 // So nháp với web: trang nào đổi Title / đổi câu / trang mới / trang bỏ
 function soSanh(web: BanTK | null, nhap: BanTK) {
@@ -332,7 +335,7 @@ export async function PATCH(req: Request) {
   type Sua = { title?: string; url?: string; loaiHinh?: string; khuVuc?: string; muc?: string };
   const b = (await req.json().catch(() => ({}))) as { trang?: string; them?: string; nhom?: "seed" | "longtail"; bo?: string; sua?: Sua; xoa?: boolean;
     themDong?: { khuVuc?: string; muc?: string; loaiHinh?: string; title?: string; url?: string; seed?: string; longtail?: string; sau?: string };
-    giu?: { cau?: string; trang?: string }; giuGoiY?: boolean };
+    giu?: { cau?: string; trang?: string }; giuGoiY?: boolean; taoKhung?: { tinh?: string } };
   const data = (await docBan(admin, KHOA_NHAP)) ?? (await docBan(admin, KHOA));
   if (!data) return loi("Chưa nạp tệp từ khoá");
   const kh = (data.keHoach ??= []);
@@ -366,6 +369,23 @@ export async function PATCH(req: Request) {
       noi: String(t.khuVuc ?? "").trim(), loi: khongTrung(tachSeed).join("\n"), longtail: khongTrung(tachLong).join("\n"),
       dacDiem: "", nhom: "", google: 0, soTin: 0, title, trang: url, xin: "", chon: true });
     return ghi({ them: true, trung, titleTrung: tt || undefined });
+  }
+  // TẠO KHUNG TRANG MỘT TỈNH (anh 10/12/2026: "làm cho Đà Nẵng trước" · "Nhà đất là loại hình tổng — mua bán Đà Nẵng, tương tự cho thuê"):
+  // thêm vào bảng mọi URL đúng cấu trúc web của tỉnh mà bảng chưa có — Mua bán / Cho thuê → loại hình (cây cha → con) → trang lõi ·
+  // thành phố, phường/xã · đặc điểm. Title, Seed, Longtail để trống, dòng mang dấu khung → chưa lên web tới khi anh điền + Duyệt.
+  if (b.taoKhung) {
+    const ds = khungUrlTinh(String(b.taoKhung.tinh ?? ""));
+    if (!ds.length) return loi("Không có tỉnh này");
+    const co = new Set(kh.filter((k) => k.tang === "Trang").map((k) => k.trang));
+    let them = 0;
+    for (const x of ds) {
+      if (co.has(x.url)) continue;
+      const md = x.muc === "thue" ? "Cho thuê" : "Mua bán";
+      kh.splice(viTriDung(kh, x.url, x.tinh, x.loai, x.muc), 0, { khuVuc: x.tinh, loaiHinh: x.loai, loiGoc: md, loTrinh: "", tang: "Trang", muc: x.muc,
+        noi: x.tinh, loi: "", longtail: "", dacDiem: "", nhom: "", google: 0, soTin: 0, title: "", trang: x.url, xin: "", chon: true, khung: true });
+      co.add(x.url); them++;
+    }
+    return ghi({ them, tong: ds.length });
   }
   if (b.giu) {
     const cau = String(b.giu.cau ?? "").trim(), o = chuanUrl(String(b.giu.trang ?? ""));
