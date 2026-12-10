@@ -154,8 +154,7 @@ export function lechVoiUrl(url: string, title?: string | null): string[] {
   const ddCua = (s?: string) => (s ? k.dacDiem[muc].find((d) => d.slug === s) : undefined);
   const dd = ddCua(b) ?? ddCua(a);
   if (!a || (dd && dd === ddCua(a))) { if (!t.includes(chuanCau(tinh.ten))) lech.push(`thiếu tỉnh "${tinh.ten}"`); }
-  // phường / xã / thành phố phổ biến thuộc tỉnh: Title ghi tên tỉnh là đủ (anh 10/12/2026: "đó là phường, xã, khu vực phổ biến thuộc tỉnh")
-  else if (tp || ph) { const n = tenNoi((tp ?? ph)!); if (!t.includes(n) && !t.includes(chuanCau(tinh.ten))) lech.push(`thiếu nơi "${(tp ?? ph)!.ten}"`); }
+  else if (tp || ph) { const n = tenNoi((tp ?? ph)!); if (!t.includes(n)) lech.push(`thiếu nơi "${(tp ?? ph)!.ten}"`); }
   else if (a && !dd) { // dự án: có ít nhất hai chữ liền nhau của tên dự án (tên dài thường viết gọn)
     const ch = a.split("-"), co2 = ch.length < 2 ? t.includes(ch[0]) : ch.slice(1).some((_, i) => t.includes(`${ch[i]} ${ch[i + 1]}`));
     if (!co2) lech.push(`thiếu tên dự án "${a}"`);
