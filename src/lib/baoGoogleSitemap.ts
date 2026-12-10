@@ -31,12 +31,13 @@ async function layToken(email: string, khoa: string): Promise<string> {
 }
 
 export async function baoGoogleSitemap(): Promise<KqGoogle> {
-  // GOOGLE_SA_KEY nhận cả nguyên tệp JSON Google tải về (anh dán Ctrl+A) hoặc chỉ đoạn private_key
-  let email = process.env.GOOGLE_SA_EMAIL, khoa = process.env.GOOGLE_SA_KEY?.trim();
-  if (khoa?.startsWith("{")) {
-    try { const j = JSON.parse(khoa) as { client_email?: string; private_key?: string }; khoa = j.private_key; email = j.client_email || email; }
-    catch { return { ok: false, nhan: "Khoá Google dán chưa đủ (GOOGLE_SA_KEY phải là nguyên tệp .json Google tải về)" }; }
-  }
+  // GOOGLE_SA_KEY nhận cả nguyên tệp JSON Google tải về (anh dán Ctrl+A) hoặc chỉ đoạn private_key. Không cần JSON đúng từng dấu:
+  // lấy thẳng khối "-----BEGIN PRIVATE KEY----- … -----END PRIVATE KEY-----" và client_email trong chữ đã dán (dán thiếu / thừa dấu vẫn đọc được)
+  const tho = process.env.GOOGLE_SA_KEY ?? "";
+  const khoi = /-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/.exec(tho)?.[0];
+  const khoa = khoi?.replace(/\\n/g, "\n");
+  const email = /"client_email"\s*:\s*"([^"]+)"/.exec(tho)?.[1] || process.env.GOOGLE_SA_EMAIL;
+  if (tho && !khoa) return { ok: false, nhan: `Khoá Google dán chưa đủ — thiếu ${tho.includes("BEGIN PRIVATE KEY") ? "dòng END PRIVATE KEY (dán bị cắt)" : "đoạn BEGIN PRIVATE KEY"} (đã dán ${tho.length} ký tự, tệp gốc ~2.300)` };
   if (!email || !khoa) return { ok: false, nhan: "Chưa cài khoá Google (GOOGLE_SA_EMAIL, GOOGLE_SA_KEY) — Google tự đọc sitemap theo lịch của Google" };
   try {
     const token = await layToken(email, khoa);
