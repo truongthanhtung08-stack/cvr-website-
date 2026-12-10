@@ -341,6 +341,8 @@ const tuKhoaDD = new Map(DAC_DIEM);
 /** "CÁCH BIỂN …" CHỈ LÀ GẦN BIỂN KHI TRONG 1 KM (anh 10/12/2026: nhóm biển "quá rộng" — "cách biển Mỹ Khê 4 km" không phải gần biển). Không ghi số
  *  ("cách biển vài bước") vẫn tính. MỘT luật cho trang URL (pseo gần biển), nút Lọc thêm "view biển" và cách xếp tin trang biển. */
 export function cachBienGan(text: string): boolean {
+  // lọc nhanh (một lượt dò, không tạo chuỗi mới) — hàm chạy cho mọi tin × mọi trang lúc dựng web
+  if (!/cách\s+(?:bãi\s+)?biển/i.test(text)) return false;
   const t = text.toLowerCase();
   for (const m of t.matchAll(/cách\s+(?:bãi\s+)?biển([^.;\n]{0,25})/g)) {
     const so = /(\d+(?:[.,]\d+)?)\s*(km|m\b|mét)/.exec(m[1]);

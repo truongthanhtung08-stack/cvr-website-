@@ -158,7 +158,7 @@ const chuTin = (l: Listing) => `${l.title ?? ""} ${l.desc ?? ""}`.toLowerCase();
 export const DAC_DIEM: DacDiem[] = [
   { slug: "giam-gia-manh", nhan: "giảm giá mạnh", muc: "ban", khop: (l) => /giảm giá|hạ giá|cắt lỗ|giảm sâu|giảm mạnh/.test(chuTin(l)) },
   { slug: "can-ban-gap", nhan: "cần bán gấp", muc: "ban", khop: (l) => /bán gấp|cần bán nhanh|kẹt tiền|cần tiền bán/.test(chuTin(l)) },
-  { slug: "gan-bien", nhan: "gần biển", khop: (l) => /gần biển|sát biển|ven biển|view biển|hướng biển|mặt biển/.test(chuTin(l)) || cachBienGan(chuTin(l)) }, // "cách biển" chỉ khi ≤ 1 km
+  { slug: "gan-bien", nhan: "gần biển", khop: (l) => { const c = chuTin(l); return /gần biển|sát biển|ven biển|view biển|hướng biển|mặt biển/.test(c) || cachBienGan(c); } }, // "cách biển" chỉ khi ≤ 1 km
   { slug: "view-bien", nhan: "view biển", khop: (l) => /view biển|hướng biển|nhìn biển|view trực diện biển/.test(chuTin(l)) },
   { slug: "nguyen-can", nhan: "nguyên căn", muc: "thue", khop: (l) => /nguyên căn/.test(chuTin(l)) },
   { slug: "mini", nhan: "mini", khop: (l) => /\bmini\b/.test(chuTin(l)) },
