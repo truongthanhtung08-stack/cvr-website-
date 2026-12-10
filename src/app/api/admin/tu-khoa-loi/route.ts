@@ -147,8 +147,8 @@ function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
     const g = gop.get(k.trang) ?? { ds: new Map<string, string>() };
     if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
     for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
-    // Title Admin lên web cho MỌI trang, kể cả trang đang top (anh 10/12/2026: "cập nhật, thay đổi, sửa đổi bất cứ thứ gì — duyệt là đổi ngay trên web")
-    if (!g.title && k.title) g.title = k.title.replace(/\s+/g, " ").trim();
+    // trang đang top giữ Title đang chạy (anh 10/12/2026: "trang nào có top thì chỉ bổ sung, không thay đổi")
+    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
     gop.set(k.trang, g);
   }
   return Object.fromEntries([...gop].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
@@ -235,10 +235,14 @@ export async function POST(req: Request) {
     // hoặc trang mới / bỏ (đổi URL) → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
     const nay = new Date().toISOString(), cu = web?.tuKhoaTrang ?? {}, doi: string[] = [];
     const tuKhoaTrang: Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string; top?: boolean }> = dungTuKhoaTrang(nhap.keHoach ?? []);
-    // TRANG ĐANG TOP: đánh dấu top để xếp tin như cũ (cấp VIP → ngày cập nhật). Title Admin LÊN WEB như mọi trang (anh 10/12/2026: "duyệt là
-    // đổi ngay trên web" — trước đó trang top giữ Title cũ nên anh Duyệt mà /mua-ban/da-nang không đổi)
+    // TRANG ĐANG TOP (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá" — nhắc lại: "trang nào có top thì chỉ bổ sung,
+    // không thay đổi"): giữ ĐÚNG Title đang chạy trên web (sửa Title ở bảng không lên web), đánh dấu top để trang xếp tin như cũ; Seed / Longtail thêm vẫn lên
     const topNhap = trangTop(nhap.keHoach ?? []);
-    for (const [t, x] of Object.entries(tuKhoaTrang)) if (topNhap.has(t)) x.top = true;
+    for (const [t, x] of Object.entries(tuKhoaTrang)) {
+      if (!topNhap.has(t)) continue;
+      x.top = true;
+      if (cu[t]?.title) x.title = cu[t].title; else delete x.title;
+    }
     for (const [t, x] of Object.entries(tuKhoaTrang)) {
       const y = cu[t];
       // chỉ trang MỚI (URL mới) hoặc đổi TITLE mới tính là đổi (anh 05/12/2026: "thay đổi URL, Trang, Title thì mới index lại; bổ sung từ khoá thì không")
@@ -378,7 +382,8 @@ export async function PATCH(req: Request) {
   if (!trang.startsWith("/") || !dongCua.length) return loi("Không thấy trang trong kế hoạch");
   // TRANG ĐANG TOP ĐỂ NGUYÊN (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá"): không xoá trang, không đổi
   // URL / Title / loại / nơi / mục đích — thêm / BỎ câu thì được (anh 10/12/2026: "tôi xoá câu trùng thì thêm câu nơi khác phải được")
-  // trang đang top sửa / xoá được như mọi trang (anh 10/12/2026: "sửa đổi bất cứ thứ gì — duyệt là đổi ngay trên web")
+  if (trangTop(kh).has(trang) && (b.xoa || (b.sua && Object.values(b.sua).some((v) => v !== undefined))))
+    return loi("Trang đang top — để nguyên URL, Title. Thêm / bỏ câu Seed, Longtail thì được.");
   if (b.xoa) { data.keHoach = kh.filter((k) => !(k.trang === trang && k.tang === "Trang")); return ghi({ xoa: true }); }
   if (b.sua) {
     const s = b.sua;
