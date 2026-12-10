@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { nghiaCau } from "@/lib/tuKhoaTrung";
 
 // ADMIN → TỪ KHOÁ LÕI (anh 09/11/2026): chỉnh HE-THONG-TU-KHOA.xlsx (sheet "Từ khoá lõi", cột "Lên web" = x) → lưu → tải lên đây
 // → web tự đổi tiêu đề, H1, mô tả trang lõi + trang con, không cần Push. Luật đọc + luật an toàn: src/lib/tuKhoaLoiDoc.ts.
@@ -97,6 +98,12 @@ export default function TuKhoaLoiPage() {
     setCoSua(true);
     setTd((t) => t && { ...t, dong: t.dong.flatMap((d) => (d.trang === trang && d.tang === "Trang" ? (f(d) ?? []) : [d])) });
   };
+  // câu vừa CHUYỂN sang trang khác → bỏ khỏi dòng trang cũ trên bảng (cùng nghĩa, như máy chủ)
+  const boChuyen = (ds?: { cau: string; trang: string }[]) => {
+    const loc = (x: string | undefined, n: string) => (x ?? "").split("\n").filter((z) => nghiaCau(z) !== n).join("\n");
+    for (const c of ds ?? []) { const n = nghiaCau(c.cau); doiDong(c.trang, (y) => ({ ...y, tuKhoa: loc(y.tuKhoa, n), longtail: loc(y.longtail, n) })); }
+  };
+
   const duyet = async (lenWeb: boolean) => {
     if (lenWeb && !confirm("Đưa bản nháp lên web?")) return;
     if (!lenWeb && !confirm("Bỏ bản nháp, bảng về như trên web?")) return;
@@ -339,9 +346,9 @@ export default function TuKhoaLoiPage() {
                       <OSua v={d.loaiHinh ?? ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { loaiHinh: x } })).ok) napHienTai(); }} /></td>
                       {/* SEED và LONGTAIL hai cột riêng (anh 04/12/2026: "phải rõ ra nhóm seed, longtail"); × bớt câu, ô dưới thêm câu — vào bản nháp */}
                       <td className="px-3 py-3 leading-relaxed">{d.trang && <><div className="mb-0.5 text-[11px] font-semibold tracking-wide text-cvr-muted">SEED</div><DsCau s={d.tuKhoa} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, tuKhoa: (y.tuKhoa ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
-                        <ThemCau trang={d.trang} nhom="seed" xong={(j) => doiDong(d.trang, (y) => ({ ...y, tuKhoa: j.loi ?? y.tuKhoa }))} /></>}
+                        <ThemCau trang={d.trang} nhom="seed" xong={(j) => { boChuyen(j.chuyen); doiDong(d.trang, (y) => ({ ...y, tuKhoa: j.loi ?? y.tuKhoa })); }} /></>}
                       {d.trang && <><div className="mb-0.5 mt-3 border-t border-cvr-line pt-2 text-[11px] font-semibold tracking-wide text-cvr-muted">LONGTAIL</div><DsCau s={d.longtail ?? ""} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
-                        <ThemCau trang={d.trang} nhom="longtail" xong={(j) => doiDong(d.trang, (y) => ({ ...y, longtail: j.longtail ?? y.longtail }))} /></>}</td>
+                        <ThemCau trang={d.trang} nhom="longtail" xong={(j) => { boChuyen(j.chuyen); doiDong(d.trang, (y) => ({ ...y, longtail: j.longtail ?? y.longtail })); }} /></>}</td>
                       <td className="px-2 py-3 font-medium leading-snug text-cvr-ink"><OSua nhieuDong v={d.title || ""} luu={async (x) => { const j = await vaNhap({ trang: d.trang, sua: { title: x } }); if (j.ok) doiDong(d.trang, (y) => ({ ...y, title: x, lech: j.lech?.length ? j.lech : undefined })); }} />
                         {d.tieuDeWeb && d.title && d.tieuDeWeb !== d.title && <div className="mt-1 px-1 text-[11px] font-normal text-amber-700">Web đang: {d.tieuDeWeb}</div>}
                         {/* TITLE KHỚP URL (10/12/2026): tin trên trang do URL lọc — Title phải nói đúng thứ URL ra, khách bấm từ Google mới thấy đúng */}
@@ -401,19 +408,24 @@ export default function TuKhoaLoiPage() {
 }
 
 // Thêm câu từ khoá cho trang ngay trên Admin (anh 03/12/2026)
-function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtail"; xong: (j: { loi?: string; longtail?: string }) => void }) {
+function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtail"; xong: (j: { loi?: string; longtail?: string; chuyen?: { cau: string; trang: string }[] }) => void }) {
   const [v, setV] = useState(""); const [dang, setDang] = useState(false);
+  type Kq = { ok?: boolean; message?: string; them?: number; loi?: string; longtail?: string; trung?: { cau: string; trang: string }[]; chuyen?: { cau: string; trang: string }[] };
+  const goi = async (them: string, chuyen?: boolean): Promise<Kq> =>
+    (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them, nhom, chuyen }) })).json().catch(() => ({}));
+  const ds = (x?: { cau: string; trang: string }[]) => (x ?? []).slice(0, 12).map((y) => `"${y.cau}" — ${y.trang}`).join("\n");
   const gui = async () => {
     if (!v.trim() || dang) return; setDang(true);
-    const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them: v, nhom }) })).json().catch(() => ({}));
-    setDang(false); if (j.ok) { xong(j); setV(""); } else alert(j.message || "Không lưu được");
-    // câu đã thuộc trang khác (cùng nghĩa) không thêm — báo để anh biết (10/12/2026)
-    const ds = (x?: { cau: string; trang: string }[]) => (x ?? []).slice(0, 12).map((y) => `"${y.cau}" — ${y.trang}`).join("\n");
-    const jj = j as { ok?: boolean; them?: number; trung?: { cau: string; trang: string }[]; chuyen?: { cau: string; trang: string }[]; topCung?: { cau: string; trang: string }[] };
-    if (jj.ok && (jj.trung?.length || jj.chuyen?.length || jj.topCung?.length)) alert([`Đã thêm ${jj.them ?? 0} câu.`,
-      jj.chuyen?.length ? `${jj.chuyen.length} câu chuyển về trang này, bỏ ở trang cũ:\n${ds(jj.chuyen)}` : "",
-      jj.topCung?.length ? `${jj.topCung.length} câu cũng đang ở trang top (trang top giữ nguyên):\n${ds(jj.topCung)}` : "",
-      jj.trung?.length ? `${jj.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${ds(jj.trung)}` : ""].filter(Boolean).join("\n\n"));
+    const j = await goi(v);
+    if (j.ok) { xong(j); setV(""); }
+    // câu đã thuộc trang khác: hỏi CHUYỂN sang trang này (anh 10/12/2026: "thêm cũng không được, xoá cũng không xong thì làm sao")
+    const tr = j.trung ?? [];
+    if (tr.length && confirm(`${j.ok ? `Đã thêm ${j.them ?? 0} câu.\n\n` : ""}${tr.length} câu đang ở trang khác:\n${ds(tr)}\n\nChuyển sang trang này (bỏ ở trang kia)?`)) {
+      const j2 = await goi(tr.map((x) => x.cau).join("\n"), true);
+      if (j2.ok) { xong(j2); setV(""); if (j2.trung?.length) alert(`${j2.trung.length} câu không chuyển được — là tiêu đề trang trên web:\n${ds(j2.trung)}`); }
+      else alert(j2.message || "Không lưu được");
+    } else if (!j.ok && !tr.length) alert(j.message || "Không lưu được");
+    setDang(false);
   };
   return (
     // Ô nhiều dòng (anh 05/12/2026: "thêm nhiều câu Seed, Longtail một lần"): dán nhiều dòng là giữ nguyên từng dòng, mỗi dòng một câu;
@@ -552,8 +564,8 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
     const j = await vaNhap({ themDong: { khuVuc: T.ten, muc: v.muc === "thue" ? "Cho thuê" : "Mua bán", loaiHinh: L.ten.split(" › ").pop(), title: v.title, url, seed: v.seed, longtail: v.longtail } });
     setDang(false);
     // trùng là chặn ngay: câu đã thuộc trang khác không thêm — báo câu + trang đang chứa; Title cùng nghĩa trang khác chỉ báo
-    const jt = j as { ok?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string };
-    if (jt.ok && (jt.trung?.length || jt.titleTrung)) alert([`Đã thêm trang ${url}.`,
+    const jt = j as { ok?: boolean; gop?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string };
+    if (jt.ok && (jt.gop || jt.trung?.length || jt.titleTrung)) alert([jt.gop ? `URL ${url} đã có — đã thêm câu vào trang đó.` : `Đã thêm trang ${url}.`,
       jt.trung?.length ? `${jt.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${jt.trung.slice(0, 12).map((x) => `"${x.cau}" — ${x.trang}`).join("\n")}` : "",
       jt.titleTrung ? `Title cùng nghĩa với trang ${jt.titleTrung} — nên sửa cho khác.` : ""].filter(Boolean).join("\n\n"));
     if (j.ok) xong();
