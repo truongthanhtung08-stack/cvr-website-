@@ -64,17 +64,23 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 4. Google: ANH tự xin index trong Search Console (Claude CẤM xin) — ưu tiên trang vừa sửa có lượng traffic / hiển thị cao; ghi trạng thái trên Admin.
 5. Trang top (giuSoCu / TRANG_TOP) giữ Title cũ — Admin hiện chữ vàng "Web đang: …".
 
-## ⏳ 10/12/2026 TRƯA — 4 COMMIT CHƯA PUSH (f05beea6 · 2b7392df · c490c761, nhánh seo/chong-trung-tu-khoa → main), anh tắt máy
-Đã làm (tsc qua; build f05beea6 qua đủ 1.385 trang; build c490c761 biên dịch + kiểm kiểu qua, chưa dựng xong trang): Duyệt KHÔNG bao giờ bị chặn —
-câu trùng mới (cả hệ thống, theo nghĩa) tự bỏ ở trang đặt sau, giữ ở trang đang có trên web, cả khi nạp tệp (boCauTrungMoi, tuKhoaTrung.ts) ·
-Title Admin lên web cho MỌI trang kể cả trang top (/mua-ban/da-nang) — sau Push anh phải Duyệt lại thì Title trang top mới đổi · một luật giá rẻ
-(giá/m² dưới TB cùng mục + tỉnh + loại, src/lib/giaRe.ts) cho trang URL + bộ lọc · trang giá rẻ: tin rẻ nhất chỉ đứng đầu 7 ngày, còn lại theo ngày
-đăng · Lọc thêm thêm chính chủ, nguyên căn, hồ bơi, studio · trang đặc điểm xếp tin ghi đúng chữ (tiêu đề + mô tả, không searchText) lên trước ·
-gần biển: "cách biển" chỉ khi ≤ 1 km (cachBienGan) · bỏ nút Tạo khung trang (anh tự tạo Trang – Title – URL) · Nơi (phường) chỉ cho loại cha.
-Đo: 32.151 URL đúng cấu trúc 8 tỉnh, 0 lỗi 404 · 426 trang có tin: 411 đúng thứ tự, 15 lệch 1–2 tin do dữ liệu tin (quận cũ, loại hình lạ).
-**Việc tiếp:** anh gõ "Push" → push → kiểm 613 URL trên web thật (scratchpad kiem-613.cjs, đối số 2 = https://coastalland.vn) → anh Duyệt lại.
-Google đọc lại sitemap qua API: mã có (baoGoogleSitemap), cần anh cài khoá GOOGLE_SA_EMAIL / GOOGLE_SA_KEY trên Vercel + thêm email khoá làm Owner Search Console.
-Trang 0 tin vẫn tạm về trang cha (luật 04/12) — anh nói "không tin hiện liên quan", chưa đổi, hỏi anh trước.
+## ✅ 10/12/2026 17:49 — ĐÃ PUSH 1d02a37e (anh "làm xong và push") · ⏳ KHOÁ GOOGLE LÀM DỞ (anh phải đi, "bật máy lên làm sau")
+**Đã lên web + đã kiểm web thật:** 634 URL bảng Admin — trạng thái / Title / H1 0 đổi so với trước push, trang top giữ nguyên (/mua-ban/da-nang
+"Bán nhà đất Đà Nẵng tháng 12/2026"). Gồm: Duyệt không bị chặn (câu trùng mới tự bỏ, câu đang có trên web không bao giờ bị bỏ) · form tự mở trang
+8 tỉnh (cây loại hình cha → con, phường chỉ loại cha) · giá rẻ một luật (giá/m² dưới TB), tin rẻ nhất đứng đầu 7 ngày rồi theo ngày đăng · đặc điểm
+xếp tin ghi đúng chữ lên trước, "cách biển" chỉ ≤ 1 km · Lọc thêm có chính chủ, nguyên căn, hồ bơi, studio · **TRANG TOP: giữ URL + Title + câu đang
+có, Admin chỉ cho THÊM câu** (anh nhắc 3 lần 10/12: "trang nào có top thì chỉ bổ sung, không thay đổi", "không bỏ") · **thêm / đổi từ khoá cũng ghi
+ngày mới sitemap + báo Bing + gọi Google** (thay luật 05/12).
+**8 dòng Admin trỏ URL không có trang:** 7 × /diem-tin-thi-truong/<tỉnh> (web mới có Đà Nẵng) · /mua-ban/dat-nen/hoa-xuan/da-nang (đúng:
+/mua-ban/dat-nen/da-nang/phuong-hoa-xuan) — anh sửa trên Admin.
+**KHOÁ GOOGLE (gọi Google đọc lại sitemap khi Duyệt — src/lib/baoGoogleSitemap.ts) — đang dở:** ✅ dự án Google Cloud **coastalland-seo** (tài khoản
+anh) · ✅ bật Google Search Console API · ✅ tài khoản dịch vụ **sitemap-google@coastalland-seo.iam.gserviceaccount.com** · ✅ khoá JSON tải về
+Downloads: **coastalland-seo-debecb5a252d.json** · ⏳ thêm email trên vào Search Console (Cài đặt → Người dùng và quyền → Thêm người dùng, quyền
+Full): lần 1 báo "email not found" (tài khoản mới chưa lan), lần 2 mất kết nối Chrome giữa chừng — mở trang kiểm đã có trong danh sách chưa, chưa
+thì thêm lại · ⏳ ANH dán vào Vercel → cvr-website → Settings → Environment Variables: GOOGLE_SA_EMAIL = client_email, GOOGLE_SA_KEY = private_key
+(trong tệp JSON) → Redeploy (Claude CẤM nhập khoá) · sau đó anh Duyệt một lần trên Admin → dòng báo Google phải "đã gửi", không còn "Chưa cài khoá".
+**Build trên máy:** mạng chậm làm build máy thiếu trang (275/1.386, trang quá 60 giây) — không do mã (mã cho đủ 1.244 trang pSEO); Vercel dựng bình thường.
+**Còn hỏi anh:** trang 0 tin anh tự tạo — vẫn tạm về trang cha (luật 03–04/12) hay hiện ngay với tin liên quan (noindex tới khi có tin).
 
 ## ⏳ BÀN GIAO SEO 04/12/2026 (phiên 80cc6779, anh: "bàn giao")
 **Luật anh chốt 04/12 (đọc, đừng hỏi lại):** ① Title Google / H1 / tiêu đề trang = NGUYÊN VĂN cột Title tệp `Keyword Stats 2026-11-29 at 11_19_35_1.xlsx`
