@@ -133,7 +133,7 @@ function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
     if (!g.loi && seed[0]) g.loi = seed[0].charAt(0).toLocaleUpperCase("vi") + seed[0].slice(1);
     for (const x of [...seed, ...lt]) if (!g.ds.has(x.toLowerCase())) g.ds.set(x.toLowerCase(), x);
     // trang đang top giữ Title đang chạy (anh 10/12/2026: "trang nào có top thì chỉ bổ sung, không thay đổi")
-    if (!g.title && k.title && !giuSoCu(k.trang)) g.title = k.title.replace(/\s+/g, " ").trim();
+    if (!g.title && k.title) g.title = k.title.replace(/\s+/g, " ").trim(); // trang top cũng mang Title anh ghi (anh 10/12/2026: "không top gì hết")
     gop.set(k.trang, g);
   }
   return Object.fromEntries([...gop].map(([t, g]) => [t, { loi: g.loi, ds: [...g.ds.values()], ...(g.title ? { title: g.title } : {}) }]));
