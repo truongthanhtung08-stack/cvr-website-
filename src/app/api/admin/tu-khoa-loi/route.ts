@@ -7,7 +7,7 @@ import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 import { tatCaTrang, tieuDe, lienKetCho, NGUONG_INDEX, giuSoCu } from "@/lib/pseo";
 import { docSoXinIndex, trangThaiIndex, type TrangThaiIndex } from "@/lib/xinIndex";
 import { baoIndexNow } from "@/lib/indexNow";
-import { nghiaCau, chuCau, chuTitle, timTrung, giuCauO, boCauTrungMoi } from "@/lib/tuKhoaTrung";
+import { nghiaCau, chuTitle, timTrung, giuCauO } from "@/lib/tuKhoaTrung";
 import { baoGoogleSitemap } from "@/lib/baoGoogleSitemap";
 import { khungTrang, viTriTrang, lechVoiUrl, type ViTri } from "@/lib/cauTrucTrang";
 
@@ -123,21 +123,6 @@ async function docBan(admin: NonNullable<ReturnType<typeof createAdminClient>>, 
   return (data?.[0]?.data ?? null) as BanTK | null;
 }
 const tachCau = (s?: string | null) => String(s ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
-// CHỐNG TRÙNG CẢ HỆ THỐNG (anh 10/12/2026: "chống trùng từ khoá là cho cả hệ thống chứ không chỉ cho từng trang"): ngoài câu trong bảng, câu
-// LÕI TỰ CÓ của mọi trang trên web (tiêu đề công thức = H1 khi trang chưa có Title riêng — kể cả trang chưa có dòng trong bảng) cũng thuộc
-// đúng trang đó → không đặt ở trang khác
-async function loiTrangWeb(): Promise<Map<string, string>> {
-  const [con, het] = await Promise.all([getListings().catch(() => []), getListingsHetHan().catch(() => [])]);
-  const m = new Map<string, string>();
-  for (const p of tatCaTrang([...con, ...het]).values()) { const n = nghiaCau(tieuDe(p.dk)); if (n && !m.has(n)) m.set(n, p.path); }
-  return m;
-}
-/** Câu → trang giữ, trên CẢ HỆ THỐNG (bảng + câu lõi của mọi trang web), bỏ qua trang `tru` */
-async function chuHeThong(kh: DongKeHoach[], tru = ""): Promise<Map<string, string>> {
-  const m = chuCau(kh, tru);
-  for (const [n, t] of await loiTrangWeb()) if (t !== tru && !m.has(n)) m.set(n, t);
-  return m;
-}
 // Từ khoá theo trang dựng từ dòng "Trang" của kế hoạch — một URL nhiều dòng thì GỘP câu (04/12/2026); Title Google = tiêu đề trang, trang đang top giữ tiêu đề cũ
 function dungTuKhoaTrang(keHoach: DongKeHoach[]) {
   const gop = new Map<string, { loi?: string; ds: Map<string, string>; title?: string }>();
@@ -229,8 +214,8 @@ export async function POST(req: Request) {
     // DUYỆT KHÔNG BAO GIỜ BỊ CHẶN (anh 10/12/2026: "chặn trùng câu từ khoá chứ không phải chặn tao chỉnh sửa và duyệt" · "tao duyệt là phải
     // lên web"): câu trùng MỚI (cả hệ thống: trang khác trong bảng + câu lõi tự có của trang web khác) tự bị BỎ ở trang đặt sau, giữ ở trang
     // đang có trên web — rồi lên web, báo lại câu đã bỏ. Trùng có sẵn trên web để nguyên (anh tự xoá ở khung Câu trùng).
-    const boTrung = boCauTrungMoi(nhap.keHoach ?? [], web?.keHoach ?? [], await loiTrangWeb());
-    if (boTrung.length) await admin.from("site_content").upsert({ key: KHOA_NHAP, data: nhap });
+    // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30: "cấm chặn tao" · "trùng thì tại sao phải xoá"): Duyệt không tự bỏ câu nào — một câu ở nhiều trang vẫn lên
+    const boTrung: string[] = [];
     // NGÀY SỬA THEO TRANG (anh 05/12/2026: "cập nhật, bổ sung thường xuyên → sitemap phải nhật để Google cập nhật nhanh"): trang đổi Title /
     // hoặc trang mới / bỏ (đổi URL) → ngày = lúc Duyệt; trang không đổi giữ ngày cũ. Sitemap khai ngày này (lastmod) + báo IndexNow.
     const nay = new Date().toISOString(), cu = web?.tuKhoaTrang ?? {}, doi: string[] = [];
@@ -288,7 +273,8 @@ export async function POST(req: Request) {
   // NẠP TỆP = VÀO BẢN NHÁP (chưa lên web). Tệp không có sheet Thương hiệu → giữ bản đã có.
   const web = await docBan(admin, KHOA);
   // NẠP TỆP — TRÙNG LÀ CHẶN NGAY (anh 10/12/2026): câu trùng mới trong tệp tự bị bỏ ở trang đặt sau (giữ ở trang đang có trên web), báo lại
-  const boTrung = boCauTrungMoi(kq.keHoach, web?.keHoach ?? [], await loiTrangWeb());
+  // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30): câu trong tệp giữ nguyên, không tự bỏ câu trùng trang khác
+  const boTrung: string[] = [];
   const data: BanTK = { trang: kq.trang, doi: kq.doi, giu: kq.giu, soDong: kq.soDong, keHoach: kq.keHoach, tenTep: tep.name, capNhat: new Date().toISOString(),
     thuongHieu: th.thuongHieu ?? web?.thuongHieu ?? null };
   const { error } = await admin.from("site_content").upsert({ key: KHOA_NHAP, data });
@@ -351,13 +337,9 @@ export async function PATCH(req: Request) {
     const daCo = kh.filter((k) => k.trang === url && k.tang === "Trang");
     if (daCo.length) {
       const cauCo = daCo.flatMap((k) => [...tachCau(k.loi), ...tachCau(k.longtail)]);
-      const coK = new Set(cauCo.map((x) => x.toLowerCase())), coN = new Set(cauCo.map(nghiaCau));
-      const chu = await chuHeThong(kh, url), trung: { cau: string; trang: string }[] = [];
-      const loc = (ds: string[]) => ds.filter((c) => {
-        const k = c.toLowerCase(), n = nghiaCau(c); if (coK.has(k)) return false;
-        if (!coN.has(n)) { const o = chu.get(n); if (o) { trung.push({ cau: c, trang: o }); return false; } }
-        coK.add(k); coN.add(n); return true;
-      });
+      // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30): câu có ở trang khác vẫn thêm, trang kia giữ nguyên; chỉ bỏ câu đã có đúng chữ ở chính trang này
+      const coK = new Set(cauCo.map((x) => x.toLowerCase())), trung: { cau: string; trang: string }[] = [];
+      const loc = (ds: string[]) => ds.filter((c) => { const k = c.toLowerCase(); if (coK.has(k)) return false; coK.add(k); return true; });
       const s = loc(tachCau(String(t.seed ?? ""))), l = loc(tachCau(String(t.longtail ?? "").replace(/;/g, "\n")));
       daCo[0].loi = [daCo[0].loi, ...s].filter(Boolean).join("\n");
       daCo[0].longtail = [daCo[0].longtail, ...l].filter(Boolean).join("\n");
@@ -367,10 +349,9 @@ export async function PATCH(req: Request) {
     // TRÙNG LÀ CHẶN NGAY, CÒN LẠI KHÔNG CHẶN (anh 10/12/2026: "trùng là chặn ngay" · "cái gì cũng chặn thì sao mà làm"): câu đã thuộc trang
     // khác (cùng nghĩa, cả hệ thống) → không thêm câu đó, báo lại; trang + các câu còn lại vẫn thêm. Title trùng chỉ báo, không chặn.
     const tt = title ? chuTitle(kh).get(nghiaCau(title)) : undefined;
-    const chu = await chuHeThong(kh, url);
+    // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30): câu có ở trang khác vẫn thêm vào trang mới, trang kia giữ nguyên
     const tachSeed = tachCau(String(t.seed ?? "")), tachLong = tachCau(String(t.longtail ?? "").replace(/;/g, "\n"));
-    const trung = [...tachSeed, ...tachLong].filter((c) => chu.has(nghiaCau(c))).map((c) => ({ cau: c, trang: chu.get(nghiaCau(c))! }));
-    const khongTrung = (ds: string[]) => ds.filter((c) => !chu.has(nghiaCau(c)));
+    const trung: { cau: string; trang: string }[] = [], khongTrung = (ds: string[]) => ds;
     const kq = await kiemDuong(new URL(req.url).origin, url);
     if (!kq.ok) return loi(kq.nhan);
     const md = String(t.muc ?? "").trim() || (url.startsWith("/cho-thue") ? "Cho thuê" : "Mua bán");
@@ -443,18 +424,10 @@ export async function PATCH(req: Request) {
   // thống) → không thêm câu đó, báo ngay câu + trang đang chứa; các câu còn lại vẫn thêm. Ngoài câu trùng không chặn gì khác.
   // CHUYỂN CÂU (anh 10/12/2026): anh bấm "Chuyển" → câu bỏ ở trang đang giữ (kể cả trang top — anh tự chọn), thêm vào trang này.
   // Câu lõi tự có của trang web (H1 công thức, không nằm trong bảng) không chuyển được → vẫn báo trùng.
-  const chu = await chuHeThong(kh, trang), trung: { cau: string; trang: string }[] = [], chuyen: { cau: string; trang: string }[] = [];
-  const trongBang = b.chuyen ? chuCau(kh, trang) : new Map<string, string>();
-  const coNghia = new Set(dongCua.flatMap((k) => [...tachCau(k.longtail), ...tachCau(k.loi)]).map(nghiaCau));
-  const moi = them.filter((x) => {
-    const k = x.toLowerCase(); if (co.has(k)) return false;
-    // trang này ĐÃ có câu cùng nghĩa (vd "nhà đất đà nẵng giá rẻ" / "nha dat da nang gia re") → thêm cách gõ khác vào đây, không báo "trang khác"
-    const n = nghiaCau(x), o = coNghia.has(n) ? undefined : chu.get(n);
-    if (o) { if (trongBang.get(n) === o) chuyen.push({ cau: x, trang: o }); else { trung.push({ cau: x, trang: o }); return false; } }
-    co.add(k); coNghia.add(n); return true;
-  });
-  if (!moi.length && trung.length) return NextResponse.json({ ok: false, trung, message: `Câu đã thuộc trang khác — mỗi câu chỉ thuộc một trang:\n${trung.slice(0, 15).map((x) => `"${x.cau}" → ${x.trang}`).join("\n")}` }, { status: 400 });
-  for (const c of chuyen) giuCauO(kh, c.cau, trang);
+  // KHÔNG CHẶN TRÙNG (anh 10/12/2026 22:30: "tao thêm là phải được" · "trùng thì tại sao phải xoá"): câu có ở trang khác vẫn thêm vào
+  // trang này, trang kia GIỮ NGUYÊN (không chuyển, không xoá). Chỉ bỏ câu đã có đúng chữ ở chính trang này.
+  const trung: { cau: string; trang: string }[] = [], chuyen: { cau: string; trang: string }[] = [];
+  const moi = them.filter((x) => { const k = x.toLowerCase(); if (co.has(k)) return false; co.add(k); return true; });
   if (b.nhom === "seed") dongCua[0].loi = [dongCua[0].loi, ...moi].filter(Boolean).join("\n");
   else dongCua[0].longtail = [dongCua[0].longtail, ...moi].filter(Boolean).join("\n");
   return ghi({ them: moi.length, trung, chuyen, loi: dongCua[0].loi, longtail: dongCua[0].longtail });
