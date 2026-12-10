@@ -305,7 +305,8 @@ export const MAX_LOCATIONS = 5;
 // Lọc thêm = phải đọc được"). Thêm đặc điểm mới: thêm MỘT dòng ở đây là ô tìm đọc được, Lọc thêm có nút, lọc tin, địa chỉ trang đều theo.
 // [nhãn, các cách gõ không dấu]
 export const DAC_DIEM: [string, string[]][] = [
-  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien"]],
+  // NHÓM BIỂN gom một nút = hợp các trang biển (pseo.DAC_DIEM gan-bien · view-bien · ven-bien · truc-dien-bien) — thêm "cách biển", "nhìn biển" (10/12/2026)
+  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien", "cach bien", "nhin bien"]],
   ["view sông", ["view song", "ven song", "mat song", "song han", "view song han"]],
   ["mới xây", ["moi xay", "moi 100", "xay moi", "moi hoan thien", "nha moi"]],
   ["full nội thất", ["full noi that", "day du noi that", "noi that cao cap", "co noi that"]],

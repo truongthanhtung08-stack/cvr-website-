@@ -503,7 +503,8 @@ export function locDanhSach(
     const demBien = new Map<string, number>();
     if (bien) for (const l of [...items, ...hetHan]) if (tieuDeBien(l)) { const k = noiTin(l); if (k) demBien.set(k, (demBien.get(k) ?? 0) + 1); }
     const venBien = (l: Listing) => (demBien.get(noiTin(l)) ?? 0) >= 2;
-    const bac = (l: Listing) => (ghiDung(l.title) ? 8 : 0) + (ghiDung(`${l.desc ?? ""} ${l.searchText ?? ""}`) ? 4 : 0) + (tieuDeNhom(l) ? 2 : 0) + (bien && venBien(l) ? 1 : 0);
+    // tiêu đề + MÔ TẢ người đăng — đúng chữ trang URL dò (pseo.DAC_DIEM); không tính ô tự sinh searchText ("sổ hồng chính chủ" là pháp lý, không phải người đăng chính chủ)
+    const bac = (l: Listing) => (ghiDung(l.title) ? 8 : 0) + (ghiDung(l.desc ?? "") ? 4 : 0) + (tieuDeNhom(l) ? 2 : 0) + (bien && venBien(l) ? 1 : 0);
     xepNhomKhop((ds) => ds.map((l, i) => ({ l, i })).sort((a, b) => bac(b.l) - bac(a.l) || a.i - b.i).map((x) => x.l));
   }
 
