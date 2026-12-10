@@ -1,4 +1,5 @@
 import tuKhoaLoi from "@/data/tu-khoa-loi.json";
+import { thangHienTai } from "@/lib/thang";
 
 // CHỮ LÕI THEO BẢNG TỪ KHOÁ — MỘT CHỖ GIỮ cho pseo.ts (trang lõi <loại>/<tỉnh> + trang con) và khuVuc.ts (trang tỉnh /mua-ban|cho-thue/<tỉnh>).
 // Bản mặc định = src/data/tu-khoa-loi.json (scripts/nap-tu-khoa.ts); Admin → Từ khoá lõi (tải tệp) → tuKhoaLoiDb.napTuKhoaLoi() thay bằng bản Admin.
@@ -17,13 +18,21 @@ export const laLoiUuTien = (duong: string): boolean => !!bang[duong]?.uuTien;
 // TỪ KHOÁ THEO TRANG (anh 03/12/2026: "sau này bổ sung cũng chỉ là bổ sung từ khoá"): Admin → Từ khoá lõi nạp tệp có sheet "Kế hoạch"
 // (Tỉnh thành · Mục đích · Seed · Longtail · Title Google · Trang / URL) → site_content tu_khoa_loi.tuKhoaTrang = { đường dẫn: [Seed…, Longtail…] }
 // → khối "Tìm kiếm phổ biến" đọc ở đây. Khoá = TRANG ĐÍCH logic (vd phường); trang đích chưa mở (chưa có tin) thì từ khoá hiện ở trang cha gần nhất đang mở — pseo.trangGom. Chưa nạp → pseo.ts dùng bản src/data/nhom-tu-khoa.json. Không cần Push.
-type TuTrang = Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string }>;
+// top: trang anh ghi hạng #1–10 ở Admin (anh 10/12/2026: "trang đã có top để nguyên") — giữ Title đang chạy, xếp tin như cũ, chỉ thêm từ khoá
+type TuTrang = Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string; top?: boolean }>;
 let tuTrang: TuTrang | null = null;
 export function datTuKhoaTrang(t: TuTrang) { if (JSON.stringify(t) !== JSON.stringify(tuTrang)) { tuTrang = t; phienBan++; } }
 export const tatCaTuKhoaTrang = (): [string, { loi?: string; ds: string[] }][] => (tuTrang ? Object.entries(tuTrang) : []);
 export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];
 // TITLE GOOGLE = TIÊU ĐỀ TRANG (anh 04/12/2026: "Title Google và title trên web là 1"): cột "Title Google" của sheet "Kế hoạch" là <title> + H1
 // của đúng URL đó. Trang đang top không mang (route Admin bỏ khi nạp — giuSoCu). Chưa nạp / không có → web giữ công thức cũ.
-export const titleTep = (duong: string): string | undefined => tuTrang?.[duong]?.title || undefined;
+// THÁNG TRONG TITLE TỰ ĐỔI (anh 10/12/2026: "title Google không thay đổi và cập nhật theo tháng"): Title anh ghi ở Admin có tháng ("T12/2026",
+// "tháng 12/2026") → web luôn ghi THÁNG HIỆN TẠI (cùng mốc sang tháng ngày 25 của thangHienTai), anh không phải sửa tay mỗi tháng. Title
+// không ghi tháng thì giữ nguyên văn. Sitemap đã khai lastmod = ngày đổi tháng (dauThang) để Google đọc lại.
+export const doiThangTitle = (t: string, thang = thangHienTai()): string => {
+  const [m, y] = thang.replace(/^tháng /, "").split("/");
+  return t.replace(/\btháng\s*\d{1,2}\/\d{4}/gi, (x) => `${x.slice(0, 5)} ${m}/${y}`).replace(/\bT\d{1,2}\/\d{4}\b/g, `T${m}/${y}`);
+};
+export const titleTep = (duong: string): string | undefined => { const t = tuTrang?.[duong]?.title; return t ? doiThangTitle(t) : undefined; };
 // Ngày anh DUYỆT lần sửa gần nhất của trang (đổi Title · trang mới / đổi URL; thêm bớt Seed, Longtail không tính) — sitemap khai làm lastmod để Google đọc lại sớm (05/12/2026)
 export const ngaySuaTuKhoa = (duong: string): number => { const t = Date.parse(tuTrang?.[duong]?.ngay ?? ""); return Number.isNaN(t) ? 0 : t; };

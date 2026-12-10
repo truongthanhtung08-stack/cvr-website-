@@ -34,6 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // từng khách hoặc theo bộ lọc → Google coi là trang mỏng/trùng lặp.
     "/gioi-thieu", "/chuyen-gia", "/bao-gia-dang-tin", "/dang-tin",
     "/chuyen-gia/da-nang", "/chuyen-gia/hue", "/chuyen-gia/dang-ky",
+    "/so-do-trang", // sơ đồ trang HTML gốc → /tim-nhanh/<tỉnh> → từng trang (10/12/2026)
   ].map((p) => ({
     url: `${SITE}${p}`,
     // Không ghi lastmod cho trang tĩnh: MASTER 6.4 chỉ cho ghi ngày nội dung đổi thật. Riêng /mua-ban, /cho-thue: tiêu đề
@@ -213,9 +214,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Trang anh vừa sửa Title / Seed / Longtail trên Admin → Từ khoá lõi rồi Duyệt: lastmod = ngày Duyệt (nếu muộn hơn) để Google đọc lại sớm
   // (anh 05/12/2026). Trang không sửa giữ ngày như cũ.
-  return [...staticRoutes, ...infoRoutes, ...categoryRoutes, ...toolRoutes, ...dynamic].map((e) => {
+  // MỖI URL MỘT LẦN (10/12/2026): trang tỉnh /mua-ban/<tỉnh>, /cho-thue/<tỉnh> có cả ở nhóm danh mục lẫn nhóm pSEO → trước khai 2 lần
+  // (15 URL). Gộp: giữ ưu tiên cao hơn, ngày sửa mới hơn.
+  const ngay = (e: MetadataRoute.Sitemap[number]) => (e.lastModified ? new Date(e.lastModified).getTime() : 0);
+  const motLan = new Map<string, MetadataRoute.Sitemap[number]>();
+  for (const e of [...staticRoutes, ...infoRoutes, ...categoryRoutes, ...toolRoutes, ...dynamic]) {
+    const c = motLan.get(e.url);
+    if (!c) { motLan.set(e.url, e); continue; }
+    const giu = (c.priority ?? 0) >= (e.priority ?? 0) ? c : e, moi = ngay(e) > ngay(c) ? e : c;
+    motLan.set(e.url, moi.lastModified ? { ...giu, lastModified: moi.lastModified } : giu);
+  }
+  return [...motLan.values()].map((e) => {
     const sua = ngaySuaTuKhoa(e.url.slice(SITE.length) || "/");
-    const cu = e.lastModified ? new Date(e.lastModified).getTime() : 0;
+    const cu = ngay(e);
     return sua > cu ? { ...e, lastModified: new Date(sua) } : e;
   });
 }

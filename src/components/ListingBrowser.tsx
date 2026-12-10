@@ -646,7 +646,9 @@ export default function ListingBrowser({
         <aside className="lg:col-span-1">
           {/* Cột phải DÍNH CỐ ĐỊNH khi cuộn, cao hơn màn hình thì cuộn trong khung */}
           <div className="no-scrollbar sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-5 overflow-y-auto">
-            {/* Lọc theo khoảng giá — mua bán = tỷ · cho thuê = triệu/tháng */}
+            {/* Lọc theo khoảng giá — mua bán = tỷ · cho thuê = triệu/tháng. Khối cột phải (giá, diện tích, khu vực) đi CÙNG ĐƯỜNG với thanh lọc
+                (doiBoLoc — anh 10/12/2026: "bấm chọn trường phải hiện lên đầu trang, kể cả nhóm giá, diện tích bố trí khác với bộ lọc"): kết quả
+                hiện từ đầu trang, địa chỉ theo trường, trùng trang pSEO thì sang trang đó như chọn ở thanh lọc */}
             <SidebarFilter title={purpose === "thue" ? "Lọc theo giá thuê (tháng)" : "Lọc theo khoảng giá"}>
               {priceRangesFor(purpose).map((r) => {
                 const on = filters.priceMin === r.min && filters.priceMax === r.max;
@@ -654,7 +656,7 @@ export default function ListingBrowser({
                   <SidebarLink
                     key={r.label}
                     active={on}
-                    onClick={() => setFilters(on
+                    onClick={() => doiBoLoc(on
                       ? { ...filters, priceMin: null, priceMax: null }
                       : { ...filters, priceMin: r.min, priceMax: r.max })}
                   >
@@ -672,7 +674,7 @@ export default function ListingBrowser({
                   <SidebarLink
                     key={r.label}
                     active={on}
-                    onClick={() => setFilters(on
+                    onClick={() => doiBoLoc(on
                       ? { ...filters, areaMin: null, areaMax: null }
                       : { ...filters, areaMin: r.min, areaMax: r.max })}
                   >
@@ -691,7 +693,7 @@ export default function ListingBrowser({
                     key={prov}
                     active={on}
                     count={count}
-                    onClick={() => setFilters(on
+                    onClick={() => doiBoLoc(on
                       ? { ...filters, locations: filters.locations.filter((l) => !(l.province === prov && !l.district && !l.ward)) }
                       : { ...filters, locations: [...filters.locations, { province: prov }] })}
                   >

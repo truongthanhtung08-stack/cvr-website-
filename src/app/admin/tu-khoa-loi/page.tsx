@@ -7,14 +7,22 @@ import { Fragment, useEffect, useState } from "react";
 type KetQua = { doi: { trang: string; cu: string; moi: string }[]; giu: string[]; soDong: number };
 type HienTai = KetQua & { tenTep?: string; capNhat?: string };
 type DongTheoDoi = { trang: string; muc: "ban" | "thue"; tinh: string; tang: string; tuKhoa: string; soTin: number; duChuan: boolean; trongBang: boolean; daIndex: boolean; xin: string | null; ngayIndex?: string | null;
-  loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string };
+  loTrinh?: string; title?: string; mucTen?: string; tieuDeWeb?: string; longtail?: string; dacDiem?: string; nhom?: string; google?: number; coTrang?: boolean; chon?: boolean; noiToi?: boolean; thieu?: string[]; khuVuc?: string; loaiHinh?: string; loiGoc?: string; hang?: string; top?: boolean; lich?: string;
+  cauTruc?: ViTri; lech?: string[] };
 type TheoDoi = { nguong: number; dong: DongTheoDoi[] };
+// CẤU TRÚC TRANG CHUẨN (máy chủ dựng ở src/lib/cauTrucTrang.ts — 10/12/2026): chỗ của mỗi URL + khung chọn để anh tự dựng URL đúng luật web
+type ViTri = { xep: string; nhom: string; tinh: string; muc: string; loai: string; kieu: string; sai?: boolean };
+type NoiK = { slug: string; ten: string };
+type LoaiK = { slug: string; ten: string; tong: boolean; phongNgu: boolean };
+type DdK = { slug: string; ten: string; nhom: string; chiNhaDat?: boolean; chiPhongNgu?: boolean; chiLoai?: boolean; quaThanhPho: boolean };
+type Khung = { tinh: { slug: string; ten: string; thanhPho: NoiK[]; phuong: NoiK[] }[]; loai: Record<"ban" | "thue", LoaiK[]>; dacDiem: Record<"ban" | "thue", DdK[]> };
+type Trung = { cau: { cau: string; trang: string[]; goiY?: string; top: string[] }[]; title: { title: string; trang: string[] }[] };
 type Nhap = { capNhat?: string; tenTep?: string; ds: { trang: string; viec: string }[]; loiDoi: boolean };
 // Mọi sửa trên bảng ghi vào BẢN NHÁP — bấm "Duyệt — đưa lên web" mới lên web (anh 04/12/2026)
 const vaNhap = async (body: Record<string, unknown>) => {
   const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json().catch(() => ({ message: "Không gửi được" }));
   if (!j.ok) alert(j.message || "Không lưu được");
-  return j as { ok?: boolean; loi?: string; longtail?: string };
+  return j as { ok?: boolean; loi?: string; longtail?: string; boO?: number; cau?: number; boQua?: number; lech?: string[] };
 };
 // Ô sửa tại chỗ: rời ô / Enter là lưu vào nháp
 function OSua({ v, luu, cls, nhieuDong }: { v: string; luu: (x: string) => void; cls?: string; nhieuDong?: boolean }) {
@@ -28,7 +36,7 @@ function OSua({ v, luu, cls, nhieuDong }: { v: string; luu: (x: string) => void;
 // Anh 21/11/2026: "link nào đã index, link mở chưa index, top — để có kế hoạch index hằng ngày" + trang thiếu tin để giao Cowork.
 // "Mở cho Google, chưa index" = danh sách xin index hằng ngày (trang đủ chuẩn, chưa xin). "Ít / không có tin" = giao Cowork lọc tin.
 const LOC = [
-  ["chua-xin", "Chưa xin"], ["da-xin", "Đã xin"], ["da-index", "Đã index"], ["top", "Đang top"], ["it-tin", "Thiếu tin"], ["tat-ca", "Tất cả"],
+  ["chua-xin", "Chưa xin"], ["da-xin", "Đã xin"], ["da-index", "Đã index"], ["top", "Đang top"], ["it-tin", "Thiếu tin"], ["can-sua", "Title / URL cần sửa"], ["tat-ca", "Tất cả"],
 ] as const;
 type Loc = (typeof LOC)[number][0];
 const ngayVn = (s: string) => s.split("-").reverse().slice(0, 2).join("/");
@@ -76,6 +84,9 @@ export default function TuKhoaLoiPage() {
   const [coSua, setCoSua] = useState(false); // vừa sửa trên bảng, chưa tải lại danh sách thay đổi
   const [themTrang, setThemTrang] = useState(false);
   const [themNhom, setThemNhom] = useState<string | null>(null); // "+ Thêm trang" ngay tại nhóm Tỉnh · Loại hình của bảng
+  const [khung, setKhung] = useState<Khung | null>(null);
+  const [trung, setTrung] = useState<Trung | null>(null);
+  const [vuaDuyet, setVuaDuyet] = useState<string[] | null>(null); // URL mới / đổi Title sau Duyệt — anh tự xin index Google
   // sửa một dòng trong bảng (theo URL) ngay trên màn hình sau khi nháp lưu xong
   const doiDong = (trang: string, f: (d: DongTheoDoi) => DongTheoDoi | null) => {
     setCoSua(true);
@@ -87,12 +98,13 @@ export default function TuKhoaLoiPage() {
     setDangGui(true);
     const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
     setDangGui(false);
-    if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); return; }
+    if (!j.ok) { setBao({ loi: j.message ?? "Lỗi" }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setBao({ xong: lenWeb ? `Đã đưa lên web · ${j.doi ?? 0} trang cập nhật ngày mới trong sitemap.` : "Đã bỏ bản nháp." }); setCoSua(false); napHienTai();
+    if (lenWeb) setVuaDuyet(j.ds ?? []);
   };
 
   const napHienTai = () =>
-    fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) { setHienTai(j.hienTai); setTd(j.theoDoi ?? null); setNhap(j.nhap ?? null); setCoSua(false); } }).catch(() => {});
+    fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) { setHienTai(j.hienTai); setTd(j.theoDoi ?? null); setNhap(j.nhap ?? null); setKhung(j.khung ?? null); setTrung(j.trung ?? null); setCoSua(false); } }).catch(() => {});
   useEffect(() => { napHienTai(); }, []);
 
   const gui = async () => {
@@ -152,7 +164,7 @@ export default function TuKhoaLoiPage() {
             </button>
           )}
         </div>
-        {bao?.loi && <p className="mt-3 text-sm font-medium text-red-600">{bao.loi}</p>}
+        {bao?.loi && <p className="mt-3 whitespace-pre-line text-sm font-medium text-red-600">{bao.loi}</p>}
         {bao?.xong && <p className="mt-3 text-sm font-medium text-emerald-700">{bao.xong}</p>}
         {xem && <div className="mt-4 border-t border-cvr-line pt-4"><Bang kq={xem} /></div>}
       </div>
@@ -176,13 +188,53 @@ export default function TuKhoaLoiPage() {
         </div>
       )}
 
+      {vuaDuyet && (() => {
+        // SAU DUYỆT (10/12/2026): trang mới / đổi Title — anh là người DUY NHẤT xin index Google (Search Console → Kiểm tra URL → Yêu cầu lập chỉ mục).
+        // Web đã tự: làm mới trang (Title, H1 mới) · sitemap khai ngày sửa (lastmod) · báo Bing qua IndexNow. Google không có API xin index cho
+        // trang thường → chia 3 nhóm để anh biết URL nào xin lại, URL nào xin lần đầu, URL nào chưa cần.
+        const dongCua = (u: string) => td?.dong.find((d) => d.trang === u);
+        const nhomCua = (u: string) => { const d = dongCua(u); return d?.daIndex ? 0 : d?.coTrang && d?.duChuan ? 1 : 2; };
+        const NHOM = [
+          "Đã index, đổi Title — Kiểm tra URL → Yêu cầu lập chỉ mục để Google lấy Title mới",
+          "Trang mới mở cho Google — xin index lần đầu",
+          "Chưa có tin — đang chuyển tạm về trang cha, chưa cần xin; có tin là trang tự mở và lên sitemap",
+        ];
+        const canXin = vuaDuyet.filter((u) => nhomCua(u) < 2);
+        return (
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="mr-auto text-sm font-semibold text-cvr-ink">
+                {vuaDuyet.length ? `Đã lên web · ${vuaDuyet.length} trang mới / đổi Title · ${canXin.length} cần xin index Google` : "Đã lên web · không có trang mới hay đổi Title — không cần xin index lại"}
+              </div>
+              {canXin.length > 0 && <button type="button" onClick={() => navigator.clipboard?.writeText(canXin.map((u) => `https://coastalland.vn${u}`).join("\n"))} className="rounded-lg border border-cvr-line bg-white px-3 py-1.5 text-sm">Chép {canXin.length} URL cần xin</button>}
+              <button type="button" onClick={() => setVuaDuyet(null)} className="rounded-lg border border-cvr-line bg-white px-3 py-1.5 text-sm text-cvr-muted">Đóng</button>
+            </div>
+            {NHOM.map((ten, n) => {
+              const ds = vuaDuyet.filter((u) => nhomCua(u) === n);
+              return ds.length > 0 && (
+                <div key={n} className="mt-3">
+                  <div className={`text-xs font-semibold ${n === 2 ? "text-cvr-muted" : "text-emerald-800"}`}>{ten} ({ds.length})</div>
+                  <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto text-sm">{ds.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer" className={n === 2 ? "text-cvr-muted hover:underline" : "text-cvr-blue hover:underline"}>https://coastalland.vn{u}</a></li>)}</ul>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+
       <DanDaIndex xong={() => fetch("/api/admin/tu-khoa-loi").then((r) => r.json()).then((j) => { if (j.ok) setTd(j.theoDoi ?? null); })} />
+
+      {trung && (trung.cau.length > 0 || trung.title.length > 0) && (
+        <CauTrung trung={trung} doi={(t) => { setTrung(t); setCoSua(true); }} nap={napHienTai} />
+      )}
 
       {td && (() => {
         // GỌN (anh 21/11/2026: "Admin rất lộn xộn — ngắn gọn, đơn giản"): MỘT DÒNG = MỘT TRANG; các câu cùng trỏ một trang
         // (Nhà đất / Bất động sản …, gần biển / ven biển) gộp chung dòng. Cột: Khu vực · Câu · Tin · Index · Hạng · Cần làm.
         const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
-        const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv)) && (!lh || d.loaiHinh === lh) && (!tim || bo(`${d.tinh} ${d.tuKhoa ?? ""} ${d.longtail ?? ""} ${d.title ?? ""} ${d.trang}`).includes(bo(tim))));
+        // Tỉnh, Loại hình lọc theo CẤU TRÚC URL (đúng chỗ trang trên web); dòng chưa có URL lọc theo chữ của tệp như cũ
+        const coKv = (d: DongTheoDoi) => (d.cauTruc?.tinh ? d.cauTruc.tinh === kv : d.khuVuc === kv || (d.khuVuc ?? "").endsWith(" - " + kv) || (!d.khuVuc && d.tinh === kv));
+        const goc = td.dong.filter((d) => d.trongBang && (!muc || d.muc === muc) && (!kv || coKv(d)) && (!lh || (d.cauTruc?.loai || d.loaiHinh) === lh) && (!tim || bo(`${d.tinh} ${d.tuKhoa ?? ""} ${d.longtail ?? ""} ${d.title ?? ""} ${d.trang}`).includes(bo(tim))));
         const gom = new Map<string, DongTheoDoi & { cau: string[] }>();
         const dangTrang = goc.some((d) => d.tang === "Trang");
         for (const [i, d] of goc.entries()) {
@@ -197,9 +249,13 @@ export default function TuKhoaLoiPage() {
         const ds = [...gom.values()];
         // BẢNG GỌN 8 CỘT (anh 03/12/2026): tệp nạp sheet "Kế hoạch" dạng một dòng một trang
         const gon8 = ds.some((d) => d.tang === "Trang");
+        // XẾP THEO CẤU TRÚC (anh 10/12/2026: "các trang phải được sắp xếp logic để dễ quản lý, chỉnh sửa, thêm bớt"): Tỉnh → Mua bán / Cho thuê
+        // → loại hình TỔNG (Nhà đất · Nhà · Đất · Căn hộ chung cư) → loại hình CON → trong loại: lõi → thành phố → phường/xã → dự án → đặc điểm
+        if (gon8) ds.sort((a, b) => (a.cauTruc?.xep ?? "~").localeCompare(b.cauTruc?.xep ?? "~"));
+        const nhomCua = (d: DongTheoDoi) => d.cauTruc?.nhom ?? `${d.khuVuc ?? ""} · ${d.loaiHinh || "Khác"}`;
         const thieuTin = (d: DongTheoDoi) => !d.trang || (d.thieu ?? []).some((t) => /thiếu \d+ tin/i.test(t));
         const thuoc = (d: DongTheoDoi, l: Loc) =>
-          l === "chua-xin" ? !!d.trang && !d.daIndex && !d.xin && !thieuTin(d) : l === "da-xin" ? !!d.trang && !d.daIndex && !!d.xin : l === "da-index" ? d.daIndex : l === "top" ? !!d.top : l === "it-tin" ? thieuTin(d) : true;
+          l === "chua-xin" ? !!d.trang && !d.daIndex && !d.xin && !thieuTin(d) : l === "da-xin" ? !!d.trang && !d.daIndex && !!d.xin : l === "da-index" ? d.daIndex : l === "top" ? !!d.top : l === "it-tin" ? thieuTin(d) : l === "can-sua" ? !!(d.lech?.length || d.cauTruc?.sai) : true;
         const dem = (l: Loc) => ds.filter((d) => thuoc(d, l)).length;
         const hien = ds.filter((d) => thuoc(d, loc));
         const canLam = (d: DongTheoDoi) => {
@@ -218,11 +274,13 @@ export default function TuKhoaLoiPage() {
               <h2 className="mr-auto text-base font-semibold text-cvr-ink">Kế hoạch từ khoá <span className="text-sm font-normal text-cvr-muted">· {ds.length} trang</span></h2>
               <select value={kv} onChange={(e) => setKv(e.target.value)} className="rounded-full border border-cvr-line px-3 py-1.5 text-sm">
                 <option value="">8 tỉnh thành</option>
-                {["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Lâm Đồng", "Đắk Lắk", "Quảng Trị", "Quảng Ngãi"].map((t) => <option key={t} value={t}>{t}</option>)}
+                {(khung?.tinh.map((t) => t.ten) ?? TINH_8).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <select value={lh} onChange={(e) => setLh(e.target.value)} className="rounded-full border border-cvr-line px-3 py-1.5 text-sm">
                 <option value="">Mọi loại hình</option>
-                {[...new Set(td.dong.filter((d) => d.trongBang).map((d) => d.loaiHinh ?? "").filter(Boolean))].map((t) => <option key={t} value={t}>{t}</option>)}
+                {/* thứ tự = cấu trúc: loại hình tổng trước, loại con sau */}
+                {[...new Set([...(khung ? [...khung.loai.ban, ...khung.loai.thue].sort((a, b) => Number(b.tong) - Number(a.tong)).map((x) => x.ten) : []), ...td.dong.filter((d) => d.trongBang).map((d) => d.cauTruc?.loai || d.loaiHinh || "")])]
+                  .filter((t) => t && td.dong.some((d) => d.trongBang && (d.cauTruc?.loai || d.loaiHinh) === t)).map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <div className="flex rounded-full bg-cvr-surface p-1 text-sm">
                 {([["", "Tất cả"], ["ban", "Mua bán"], ["thue", "Cho thuê"]] as const).map(([k, t]) => (
@@ -237,9 +295,10 @@ export default function TuKhoaLoiPage() {
                 </button>
               ))}
               <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-48 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
-              {gon8 && <button type="button" onClick={() => setThemTrang((x) => !x)} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white">+ Thêm trang</button>}
+              {gon8 && khung && <button type="button" onClick={() => setThemTrang((x) => !x)} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white">+ Thêm trang</button>}
             </div>
-            {themTrang && <ThemTrang xong={() => { setThemTrang(false); napHienTai(); }} />}
+            {gon8 && <p className="mt-2 text-xs text-cvr-muted">Xếp theo cấu trúc web: Tỉnh → Mua bán / Cho thuê → loại hình tổng (Nhà đất · Nhà · Đất · Căn hộ chung cư) → loại hình con → trong mỗi loại: trang lõi → thành phố → phường/xã → dự án → đặc điểm. Mỗi trang một URL, một Title, một nhóm từ khoá riêng.</p>}
+            {themTrang && khung && <ThemTrang khung={khung} xong={() => { setThemTrang(false); napHienTai(); }} />}
             <div className="mt-3 overflow-x-auto">
               <table className={`w-full text-sm ${gon8 ? "table-fixed" : "min-w-[860px]"}`}>
                 {gon8 && (
@@ -262,10 +321,10 @@ export default function TuKhoaLoiPage() {
                 <tbody>
                   {hien.slice(0, gon8 ? 1500 : 400).map((d, i, a) => gon8 ? (
                     <Fragment key={i}>
-                    {(i === 0 || a[i - 1].khuVuc !== d.khuVuc || a[i - 1].loaiHinh !== d.loaiHinh) && (
-                      <tr className="bg-cvr-surface"><td colSpan={4} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{d.khuVuc} · {d.loaiHinh || "Khác"}
-                        <button type="button" onClick={() => setThemNhom((x) => x === `${i}` ? null : `${i}`)} className="ml-3 rounded border border-cvr-line bg-white px-2 py-0.5 text-xs font-semibold text-cvr-ink">+ Thêm trang vào nhóm này</button>
-                        {themNhom === `${i}` && <ThemTrang mau={{ tinh: d.khuVuc ?? "", trang: d.trang, muc: d.mucTen ?? "", loaiHinh: d.loaiHinh ?? "" }} xong={() => { setThemNhom(null); napHienTai(); }} />}</td></tr>
+                    {(i === 0 || nhomCua(a[i - 1]) !== nhomCua(d)) && (
+                      <tr className="bg-cvr-surface"><td colSpan={4} className="px-3 py-2.5 text-[13px] font-semibold text-cvr-ink">{nhomCua(d)}
+                        {khung && <button type="button" onClick={() => setThemNhom((x) => x === `${i}` ? null : `${i}`)} className="ml-3 rounded border border-cvr-line bg-white px-2 py-0.5 text-xs font-semibold text-cvr-ink">+ Thêm trang vào nhóm này</button>}
+                        {themNhom === `${i}` && khung && <ThemTrang khung={khung} mau={d.trang} xong={() => { setThemNhom(null); napHienTai(); }} />}</td></tr>
                     )}
                     <tr className="border-b border-cvr-line/60 align-top">
                       {/* Tỉnh thành · Mục đích · Loại hình sửa tại chỗ (vào bản nháp) */}
@@ -278,12 +337,16 @@ export default function TuKhoaLoiPage() {
                         <ThemCau trang={d.trang} nhom="seed" xong={(j) => doiDong(d.trang, (y) => ({ ...y, tuKhoa: j.loi ?? y.tuKhoa }))} /></>}
                       {d.trang && <><div className="mb-0.5 mt-3 border-t border-cvr-line pt-2 text-[11px] font-semibold tracking-wide text-cvr-muted">LONGTAIL</div><DsCau s={d.longtail ?? ""} bo={async (c) => { if ((await vaNhap({ trang: d.trang, bo: c })).ok) doiDong(d.trang, (y) => ({ ...y, longtail: (y.longtail ?? "").split("\n").filter((z) => z.trim().toLowerCase() !== c.toLowerCase()).join("\n") })); }} />
                         <ThemCau trang={d.trang} nhom="longtail" xong={(j) => doiDong(d.trang, (y) => ({ ...y, longtail: j.longtail ?? y.longtail }))} /></>}</td>
-                      <td className="px-2 py-3 font-medium leading-snug text-cvr-ink"><OSua nhieuDong v={d.title || ""} luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { title: x } })).ok) doiDong(d.trang, (y) => ({ ...y, title: x })); }} />
+                      <td className="px-2 py-3 font-medium leading-snug text-cvr-ink"><OSua nhieuDong v={d.title || ""} luu={async (x) => { const j = await vaNhap({ trang: d.trang, sua: { title: x } }); if (j.ok) doiDong(d.trang, (y) => ({ ...y, title: x, lech: j.lech?.length ? j.lech : undefined })); }} />
                         {d.tieuDeWeb && d.title && d.tieuDeWeb !== d.title && <div className="mt-1 px-1 text-[11px] font-normal text-amber-700">Web đang: {d.tieuDeWeb}</div>}
+                        {/* TITLE KHỚP URL (10/12/2026): tin trên trang do URL lọc — Title phải nói đúng thứ URL ra, khách bấm từ Google mới thấy đúng */}
+                        {d.lech && <div className="mt-1 px-1 text-[11px] font-normal text-red-700">Title lệch URL: {d.lech.join(" · ")}</div>}
                       <div className="mt-2 text-xs font-normal [overflow-wrap:anywhere]"><OSua nhieuDong v={d.trang} cls="text-cvr-blue" luu={async (x) => { if ((await vaNhap({ trang: d.trang, sua: { url: x } })).ok) napHienTai(); }} />
-                        <div className="mt-1 flex gap-2 px-1"><a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-muted hover:underline">Mở trang</a>
+                        {d.cauTruc?.sai && <div className="px-1 text-[11px] text-red-700">URL sai cấu trúc web (trang 404) — sửa URL, hoặc xoá dòng rồi thêm lại bằng “+ Thêm trang”</div>}
+                        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 px-1">{d.cauTruc && <span className="text-cvr-faint">{d.cauTruc.kieu}</span>}
+                        <a href={d.trang} target="_blank" rel="noreferrer" className="text-cvr-muted hover:underline">Mở trang</a>
                         <button type="button" className="text-cvr-faint hover:text-red-600" onClick={async () => { if (confirm(`Xoá trang ${d.trang} khỏi kế hoạch?`) && (await vaNhap({ trang: d.trang, xoa: true })).ok) doiDong(d.trang, () => null); }}>Xoá</button>
-                        <button type="button" className="text-cvr-ink hover:underline" onClick={() => setThemNhom((x) => x === `d-${i}` ? null : `d-${i}`)}>+ Thêm trang dưới dòng này</button></div></div></td>
+                        {khung && <button type="button" className="text-cvr-ink hover:underline" onClick={() => setThemNhom((x) => x === `d-${i}` ? null : `d-${i}`)}>+ Thêm trang cùng nhóm</button>}</div></div></td>
                       {/* 1 URL = 1 dòng: trạng thái index ghi theo URL, mọi câu trong dòng cùng trạng thái (anh 04/12/2026) — Chưa xin → Đã xin → Đã index */}
                       <td className="px-2 py-3 text-xs font-semibold">{!d.trang ? <span className="text-cvr-faint">—</span> : (
                         <select value={d.daIndex ? "da-co" : d.xin ? "da-xin" : ""} onChange={(e) => ghiIndex(d.trang, e.target.value as "" | "da-xin" | "da-co")}
@@ -291,9 +354,12 @@ export default function TuKhoaLoiPage() {
                           <option value="">Chưa xin</option><option value="da-xin">Đã xin</option><option value="da-co">Đã index</option>
                         </select>)}
                       <div className="mt-1.5 whitespace-nowrap px-1 text-xs tabular-nums text-cvr-body">{d.daIndex ? (d.ngayIndex ? ngayVn(d.ngayIndex) : "") : d.xin ? ngayVn(d.xin) : ""}</div>
-                      <div className="mt-1 px-1 text-xs">{d.hang ? <span className={d.top ? "font-semibold text-emerald-700" : "text-cvr-body"}>{d.hang}</span> : <span className="text-cvr-faint">—</span>}</div></td>
+                      <div className="mt-1 px-1 text-xs">{d.hang ? <span className={d.top ? "font-semibold text-emerald-700" : "text-cvr-body"}>{d.hang}</span> : <span className="text-cvr-faint">—</span>}</div>
+                      {/* trang có mở cho Google chưa (cùng cổng sitemap): mở thì xin index được; chưa mở thì lý do ngắn */}
+                      {d.trang && <div className={`mt-1 px-1 text-[11px] font-normal leading-snug ${d.duChuan || d.trang.split("/").length <= 3 ? "text-emerald-700" : "text-amber-700"}`}>
+                        {d.duChuan || d.trang.split("/").length <= 3 ? `Mở cho Google · ${d.soTin} tin` : ((d.thieu ?? []).find((t) => /tin|Trùng/i.test(t)) ?? "Chưa mở cho Google")}</div>}</td>
                     </tr>
-                    {themNhom === `d-${i}` && <tr><td colSpan={4} className="px-2 pb-3"><ThemTrang mau={{ tinh: d.khuVuc ?? "", trang: d.trang, muc: d.mucTen ?? "", loaiHinh: d.loaiHinh ?? "" }} sau={d.trang} xong={() => { setThemNhom(null); napHienTai(); }} /></td></tr>}
+                    {themNhom === `d-${i}` && khung && <tr><td colSpan={4} className="px-2 pb-3"><ThemTrang khung={khung} mau={d.trang} xong={() => { setThemNhom(null); napHienTai(); }} /></td></tr>}
                     </Fragment>
                   ) : (
                     <tr key={d.trang || d.longtail} className="border-b border-cvr-line/60 align-top">
@@ -336,6 +402,8 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
     if (!v.trim() || dang) return; setDang(true);
     const j = await (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them: v, nhom }) })).json().catch(() => ({}));
     setDang(false); if (j.ok) { xong(j); setV(""); } else alert(j.message || "Không lưu được");
+    // câu đã thuộc trang khác (kể cả khác dấu) không thêm — báo để anh biết (10/12/2026)
+    if (j.ok && j.trung?.length) alert(`Đã thêm ${j.them} câu. ${j.trung.length} câu KHÔNG thêm vì đã thuộc trang khác:\n${(j.trung as { cau: string; trang: string }[]).slice(0, 15).map((x) => `"${x.cau}" → ${x.trang}`).join("\n")}`);
   };
   return (
     // Ô nhiều dòng (anh 05/12/2026: "thêm nhiều câu Seed, Longtail một lần"): dán nhiều dòng là giữ nguyên từng dòng, mỗi dòng một câu;
@@ -372,98 +440,159 @@ function DanDaIndex({ xong }: { xong: () => void }) {
   );
 }
 
-// Thêm trang mới vào kế hoạch (vào bản nháp): Tỉnh thành · Mục đích · Loại hình · Seed · Longtail · Title Google · URL
-// THÊM TRANG ĐÚNG VỊ TRÍ (anh 04/12/2026: "thêm trang, URL, Title Google … vào đúng vị trí, không nhảy lung tung, đúng địa điểm, loại hình"):
-// URL DỰNG từ Mục đích → Loại hình → Tỉnh → Nơi (thành phố / phường / dự án) hoặc Đặc điểm — đúng cấu trúc trang web; máy chủ mở thử URL
-// trước khi nhận (404 = sai cấu trúc → không thêm). Vẫn sửa tay được URL; mọi URL đều qua bước kiểm.
-// Tên loại hình trong ô chọn: menu web có hai mục cùng chữ "Đất" (đường dẫn khác nhau) → ghi rõ để chọn đúng
-// LOẠI HÌNH = ĐÚNG cột "Loại Hình" tệp từ khoá của anh (Tung 031226_Keyword Stats…, 04/12/2026) — tên → đoạn đường dẫn web của loại đó
-// (theo cột URL cùng dòng trong tệp). "" = Nhà đất / Bất động sản chung (không đoạn loại hình: /mua-ban/<tỉnh>).
-const LOAI_TEP: [string, string][] = [
-  ["Nhà đất", ""], ["Bất động sản", ""], ["Đất", "dat"], ["Đất nền", "dat-nen-du-an"], ["Đất nông nghiệp, đất vườn", "dat-nong-nghiep"],
-  ["Đất khu công nghiệp", "kho-nha-xuong"], ["Nhà", "nha-rieng"], ["Nhà riêng, nhà nguyên căn", "nha"], ["Nhà vườn", "nha"],
-  ["Nhà phố, Nhà mặt tiền", "nha-mat-pho"], ["Nhà liền kề", "biet-thu-lien-ke"], ["Villa, Biệt thự", "biet-thu-lien-ke"],
-  ["Shophouse, Nhà phố thương mại", "shophouse"], ["Căn hộ chung cư", "can-ho-chung-cu"], ["Căn hộ cao cấp", "can-ho-chung-cu"],
-  ["Căn hộ studio, căn hộ mini", "can-ho-chung-cu"], ["Chung cư giá rẻ, Nhà ở xã hội", "can-ho-chung-cu"], ["Căn hộ dịch vụ", "can-ho-chung-cu"],
-  ["Condotel", "condotel"], ["Homestay", "homestay-farmstay"], ["Khách sạn", "nghi-duong"], ["Mặt bằng, Văn phòng", "van-phong-mat-bang"],
-  ["Phòng trọ", "phong-tro"], ["Kho bãi, Nhà xưởng", "kho-nha-xuong"],
-];
-const slugLoai = (ten: string) => LOAI_TEP.find(([t]) => t === ten)?.[1] ?? "";
-const TINH_8 = ["Đà Nẵng", "Huế", "Khánh Hòa", "Gia Lai", "Đắk Lắk", "Lâm Đồng", "Quảng Trị", "Quảng Ngãi"];
-const slugVi = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-const DAC_DIEM_CHON: Record<"ban" | "thue", [string, string][]> = {
-  ban: [["gia-re", "giá rẻ"], ["gia-tot", "giá tốt"], ["gan-bien", "gần biển"], ["ven-bien", "ven biển"], ["view-bien", "view biển"], ["view-song-han", "view sông Hàn"],
-    ["chinh-chu", "chính chủ"], ["full-noi-that", "full nội thất"], ["co-ho-boi", "có hồ bơi"], ["mini", "mini"], ["studio", "studio"],
-    ["gia-duoi-1-ty", "dưới 1 tỷ"], ["gia-duoi-2-ty", "dưới 2 tỷ"], ["gia-duoi-3-ty", "dưới 3 tỷ"], ["gia-duoi-5-ty", "dưới 5 tỷ"], ["gia-duoi-10-ty", "dưới 10 tỷ"],
-    ["so-do-so-hong", "sổ đỏ / sổ hồng"], ["1-phong-ngu", "1 phòng ngủ"], ["2-phong-ngu", "2 phòng ngủ"], ["3-phong-ngu", "3 phòng ngủ"]],
-  thue: [["gia-re", "giá rẻ"], ["gia-tot", "giá tốt"], ["gan-bien", "gần biển"], ["ven-bien", "ven biển"], ["view-bien", "view biển"], ["view-song-han", "view sông Hàn"],
-    ["nguyen-can", "nguyên căn"], ["chinh-chu", "chính chủ"], ["full-noi-that", "full nội thất"], ["co-ho-boi", "có hồ bơi"], ["mini", "mini"], ["studio", "studio"],
-    ["gia-duoi-3-trieu", "dưới 3 triệu"], ["gia-duoi-5-trieu", "dưới 5 triệu"], ["gia-duoi-10-trieu", "dưới 10 triệu"], ["gia-duoi-20-trieu", "dưới 20 triệu"],
-    ["1-phong-ngu", "1 phòng ngủ"], ["2-phong-ngu", "2 phòng ngủ"], ["3-phong-ngu", "3 phòng ngủ"]],
-};
-function ThemTrang({ xong, mau, sau }: { xong: () => void; mau?: { tinh: string; trang: string; muc: string; loaiHinh?: string }; sau?: string }) {
-  // Thêm tại nhóm có sẵn: Mục đích · Loại hình · Tỉnh điền sẵn theo dòng đầu nhóm (loại hình lấy từ URL dòng đó)
+// CÂU TRÙNG GIỮA CÁC TRANG (anh 10/12/2026: "mỗi trang có nhóm từ khoá riêng, title riêng, URL riêng — không trùng" · "câu từ khoá trên
+// Google Planner có câu không dấu — chống trùng"): so như Google hiểu (không dấu = có dấu). Mỗi câu chỉ giữ ở MỘT trang: bấm "Giữ ở đây"
+// → câu bị bỏ ở các trang còn lại (vào bản nháp, Duyệt mới lên web). "Giữ theo gợi ý": mọi câu có trang gợi ý (trang có đường dẫn khớp
+// câu nhất) — câu dính trang đang top không tự bỏ, anh chọn tay. Câu trùng MỚI (thêm tay, nạp tệp) bị chặn ở bước Duyệt.
+function CauTrung({ trung, doi, nap }: { trung: Trung; doi: (t: Trung) => void; nap: () => void }) {
+  const [tim, setTim] = useState(""); const [dang, setDang] = useState(false); const [bao, setBao] = useState("");
+  const bo = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+  const tuGiu = trung.cau.filter((g) => g.goiY && !g.trang.some((t) => t !== g.goiY && g.top.includes(t))).length;
+  const hien = trung.cau.filter((g) => !tim || bo(`${g.cau} ${g.trang.join(" ")}`).includes(bo(tim)));
+  const giu = async (cau: string, trang: string) => {
+    const j = await vaNhap({ giu: { cau, trang } });
+    if (j.ok) doi({ ...trung, cau: trung.cau.filter((g) => g.cau !== cau) });
+  };
+  const giuGoiY = async () => {
+    if (!confirm(`Giữ ${tuGiu} câu ở trang gợi ý, bỏ ở các trang còn lại? (vào bản nháp — Duyệt mới lên web)`)) return;
+    setDang(true); const j = await vaNhap({ giuGoiY: true }); setDang(false);
+    if (j.ok) { setBao(`Đã giữ ${j.cau ?? 0} câu ở trang gợi ý · bỏ ${j.boO ?? 0} lượt ở trang khác${j.boQua ? ` · ${j.boQua} câu dính trang top để anh chọn tay` : ""}. Bấm Duyệt để lên web.`); nap(); }
+  };
+  return (
+    <details className="rounded-2xl border border-amber-300 bg-white p-4 shadow-sm sm:p-5">
+      <summary className="cursor-pointer text-base font-semibold text-cvr-ink">
+        Câu trùng giữa các trang <span className="text-sm font-normal text-cvr-muted">· {trung.cau.length} câu{trung.title.length ? ` · ${trung.title.length} Title trùng` : ""} — mỗi câu chỉ thuộc một trang</span>
+      </summary>
+      <p className="mt-2 text-xs text-cvr-muted">So như Google hiểu: không dấu = có dấu, không phân biệt hoa thường. Bấm <b>Giữ ở đây</b> — câu bị bỏ ở các trang còn lại (vào bản nháp). Câu trùng mới không Duyệt được.</p>
+      {trung.title.length > 0 && (
+        <ul className="mt-3 space-y-1 text-sm">{trung.title.map((g) => <li key={g.title} className="text-red-700">Title &quot;{g.title}&quot; ở {g.trang.join(" · ")} — sửa Title một trang cho khác</li>)}</ul>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {tuGiu > 0 && <button type="button" disabled={dang} onClick={giuGoiY} className="rounded-lg bg-cvr-ink px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{dang ? "Đang giữ…" : `Giữ theo gợi ý (${tuGiu} câu)`}</button>}
+        <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm câu, link…" className="ml-auto w-56 rounded-lg border border-cvr-line px-3 py-1.5 text-sm" />
+      </div>
+      {bao && <p className="mt-2 text-sm text-emerald-700">{bao}</p>}
+      <ul className="mt-3 max-h-[520px] divide-y divide-cvr-line/60 overflow-y-auto text-sm">
+        {hien.slice(0, 200).map((g) => (
+          <li key={g.cau} className="py-2">
+            <div className="font-medium text-cvr-ink">{g.cau}</div>
+            <div className="mt-1 space-y-0.5">
+              {g.trang.map((t) => (
+                <div key={t} className="flex flex-wrap items-center gap-2 text-xs">
+                  <a href={t} target="_blank" rel="noreferrer" className="text-cvr-blue hover:underline [overflow-wrap:anywhere]">{t}</a>
+                  {t === g.goiY && <span className="rounded bg-emerald-50 px-1.5 text-emerald-700">gợi ý</span>}
+                  {g.top.includes(t) && <span className="rounded bg-amber-50 px-1.5 text-amber-700">đang top</span>}
+                  <button type="button" onClick={() => giu(g.cau, t)} className="rounded border border-cvr-line px-1.5 py-0.5 font-semibold text-cvr-ink hover:border-cvr-ink">Giữ ở đây</button>
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {hien.length > 200 && <p className="pt-2 text-center text-xs text-cvr-muted">Đang hiện 200 / {hien.length} câu — gõ ô tìm để thu hẹp.</p>}
+    </details>
+  );
+}
+
+// THÊM TRANG THEO CẤU TRÚC CHUẨN (anh 10/12/2026: "tôi là người thêm nhóm từ khoá — bạn chỉ cấu trúc chuẩn để tôi tự thêm"): chọn
+// 1. Mục đích → 2. Loại hình (TỔNG: Nhà đất · Nhà · Đất · Căn hộ chung cư — có thành phố nổi tiếng, phường/xã · CON: theo chuẩn web)
+// → 3. Tỉnh → 4. Nơi (thành phố / phường, xã / dự án) → 5. Đặc điểm (theo nhóm: Giá · Vị trí, view · Nhà, căn · Pháp lý, người bán).
+// URL dựng đúng luật đọc đường dẫn của web — ô Đặc điểm chỉ hiện mục ghép được với Loại hình + Nơi đang chọn. Máy chủ mở thử URL trước
+// khi nhận (404 = sai cấu trúc → không thêm) và chặn câu / Title đã thuộc trang khác. Khung chọn lấy từ máy chủ (src/lib/cauTrucTrang.ts).
+const TINH_8 = ["Đà Nẵng", "Huế", "Quảng Trị", "Quảng Ngãi", "Gia Lai", "Khánh Hòa", "Đắk Lắk", "Lâm Đồng"];
+const slugVi = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?: string }) {
+  // Thêm tại nhóm có sẵn: Mục đích · Loại hình · Tỉnh điền sẵn theo URL của dòng đó
   const [v, setV] = useState(() => {
-    const thue = mau ? mau.trang.startsWith("/cho-thue") || /thuê/i.test(mau.muc) : false;
-    const seg = mau?.trang.split("/")[2] ?? "";
-    const theoTen = LOAI_TEP.find(([t]) => slugVi(t) === slugVi(mau?.loaiHinh ?? ""));
-    const laLoai = LOAI_TEP.some(([, sl]) => sl && sl === seg);
-    const loai = theoTen && (theoTen[1] ? theoTen[1] === seg : !laLoai) ? theoTen[0] : (LOAI_TEP.find(([, sl]) => sl && sl === seg)?.[0] ?? "Nhà đất");
-    const tinh = TINH_8.find((t) => mau && slugVi(t) === slugVi(mau.tinh)) ?? "Đà Nẵng";
-    return { muc: thue ? "Cho thuê" : "Mua bán", loai, tinh, noi: "", dd: "", title: "", seed: "", longtail: "" };
+    const p = (mau ?? "").split("/").filter(Boolean);
+    const muc: "ban" | "thue" = p[0] === "cho-thue" ? "thue" : "ban";
+    const laTinh = (s?: string) => khung.tinh.some((t) => t.slug === s);
+    const loai = p[1] && !laTinh(p[1]) && khung.loai[muc].some((x) => x.slug === p[1]) ? p[1] : "";
+    const tinh = loai ? p[2] : p[1];
+    return { muc, loai, tinh: tinh && laTinh(tinh) ? tinh : khung.tinh[0].slug, noi: "", duAn: "", dd: "", title: "", seed: "", longtail: "" };
   });
   const [urlTay, setUrlTay] = useState<string | null>(null);
-  const [kq, setKq] = useState<{ ok?: boolean; tt?: string; nhan?: string } | null>(null);
+  const [kq, setKq] = useState<{ ok?: boolean; tt?: string; nhan?: string; tieuDeWeb?: string; lech?: string[] } | null>(null);
   const [dang, setDang] = useState(false);
-  const m: "ban" | "thue" = v.muc === "Cho thuê" ? "thue" : "ban";
-  const urlDung = ["", m === "thue" ? "cho-thue" : "mua-ban", slugLoai(v.loai), slugVi(v.tinh), slugVi(v.noi), v.dd].filter((x, i) => i === 0 || x).join("/");
+  const dsLoai = khung.loai[v.muc];
+  const L = dsLoai.find((x) => x.slug === v.loai) ?? dsLoai[0];
+  const T = khung.tinh.find((t) => t.slug === v.tinh) ?? khung.tinh[0];
+  const laNhaDat = !L.slug;
+  const noi = laNhaDat && v.noi === "@du-an" ? "" : v.noi; // dự án chỉ đi với loại hình
+  const laTP = T.thanhPho.some((t) => t.slug === noi);
+  // đặc điểm ghép được với Loại hình + Nơi đang chọn — đúng luật web: có loại hình thì sau tỉnh chỉ MỘT đuôi (nơi HOẶC đặc điểm);
+  // Nhà đất ghép được thành phố + đặc điểm; phòng ngủ chỉ loại có phòng ngủ; pháp lý chỉ khi có loại hình; nhà kiệt, hẻm chỉ Nhà đất
+  const hop = (d: DdK) => d.chiPhongNgu ? !laNhaDat && L.phongNgu && !noi : d.chiNhaDat ? laNhaDat && !noi : d.chiLoai ? !laNhaDat && !noi : !noi || (laNhaDat && laTP && d.quaThanhPho);
+  const dsDd = khung.dacDiem[v.muc].filter(hop);
+  const dd = dsDd.find((d) => d.slug === v.dd);
+  const noiSlug = noi === "@du-an" ? slugVi(v.duAn) : noi;
+  const urlDung = ["", v.muc === "thue" ? "cho-thue" : "mua-ban", L.slug, T.slug, noiSlug, dd?.slug ?? ""].filter((x, i) => i === 0 || x).join("/");
   const url = urlTay ?? urlDung;
   const dat = (k: keyof typeof v, x: string) => { setV({ ...v, [k]: x }); setUrlTay(null); setKq(null); };
-  // Có loại hình: chỉ một đuôi sau tỉnh (nơi HOẶC đặc điểm) — đúng cấu trúc web; không loại hình: thành phố + đặc điểm được
-  const haiDuoi = !!(slugLoai(v.loai) && v.noi && v.dd);
-  const kiem = async (u = url) => { const j = await (await fetch("/api/admin/tu-khoa-loi?kiem=" + encodeURIComponent(u))).json().catch(() => ({ ok: true, nhan: "Chưa kiểm được" })); setKq(j); return j; };
+  // Kiểm URL trên web + Title đang gõ có nói đúng thứ URL lọc ra không (khách bấm Title trên Google phải thấy đúng tin)
+  const kiem = async (u = url) => { const j = await (await fetch(`/api/admin/tu-khoa-loi?kiem=${encodeURIComponent(u)}&title=${encodeURIComponent(v.title)}`)).json().catch(() => ({ ok: true, nhan: "Chưa kiểm được" })); setKq(j); return j; };
   const gui = async () => {
+    // MỘT TRANG = URL + TITLE + NHÓM TỪ KHOÁ (anh 10/12/2026: "nhóm từ khoá đi bởi Trang - Title Google - URL phải đồng nhất")
     if (!v.title.trim()) { alert("Cần Title Google"); return; }
-    if (haiDuoi) { alert("Đã chọn Loại hình thì chỉ chọn MỘT: Nơi hoặc Đặc điểm"); return; }
+    if (!v.seed.trim()) { alert("Cần ít nhất một câu Seed — nhóm từ khoá đi cùng trang"); return; }
+    if (noi === "@du-an" && !noiSlug) { alert("Gõ tên dự án"); return; }
     setDang(true);
     const k = await kiem();
     if (!k.ok) { setDang(false); return; }
-    const j = await vaNhap({ themDong: { khuVuc: v.tinh, muc: v.muc, loaiHinh: v.loai, title: v.title, url, seed: v.seed, longtail: v.longtail, sau } });
+    if (k.lech?.length && !confirm(`Title lệch URL — khách bấm từ Google sẽ thấy tin khác Title:\n• ${k.lech.join("\n• ")}\n\nVẫn thêm?`)) { setDang(false); return; }
+    const j = await vaNhap({ themDong: { khuVuc: T.ten, muc: v.muc === "thue" ? "Cho thuê" : "Mua bán", loaiHinh: L.ten.split(" › ").pop(), title: v.title, url, seed: v.seed, longtail: v.longtail } });
     setDang(false);
     if (j.ok) xong();
   };
-  const chon = (k: keyof typeof v, nhan: string, cacMuc: [string, string][]) => (
-    <label className="block text-xs text-cvr-muted">{nhan}
-      <select value={v[k]} onChange={(e) => dat(k, e.target.value)} className="mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink">
-        {cacMuc.map(([gt, ten]) => <option key={gt} value={gt}>{ten}</option>)}
-      </select>
-    </label>
-  );
+  const hop1 = "mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink";
   const o = (k: "title" | "seed" | "longtail", nhan: string) => (
     <label className="block text-xs text-cvr-muted sm:col-span-2">{nhan}
-      <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={k === "title" ? 2 : 3} placeholder={k === "title" ? "Nguyên văn Title Google" : "Mỗi dòng một câu"} className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
+      <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={k === "title" ? 2 : 3} placeholder={k === "title" ? "Nguyên văn Title Google — khác mọi trang khác" : "Mỗi dòng một câu — câu đã thuộc trang khác sẽ bị chặn"} className={hop1} />
     </label>
   );
+  const nhomDd = [...new Set(dsDd.map((d) => d.nhom))];
   return (
     <div className="mt-3 grid gap-3 rounded-xl border border-cvr-line bg-cvr-surface p-3 sm:grid-cols-5">
-      {chon("muc", "1. Mục đích", [["Mua bán", "Mua bán"], ["Cho thuê", "Cho thuê"]])}
-      {chon("loai", "2. Loại hình", LOAI_TEP.map(([t]) => [t, t] as [string, string]))}
-      {chon("tinh", "3. Tỉnh thành", TINH_8.map((t) => [t, t] as [string, string]))}
-      <label className="block text-xs text-cvr-muted">4. Nơi (thành phố / phường / dự án)
-        <input value={v.noi} onChange={(e) => dat("noi", e.target.value)} placeholder="vd Nha Trang, Hòa Xuân, Sun Cosmo" className="mt-1 w-full rounded-lg border border-cvr-line px-2 py-1.5 text-sm text-cvr-ink" />
+      <label className="block text-xs text-cvr-muted">1. Mục đích
+        <select value={v.muc} onChange={(e) => dat("muc", e.target.value)} className={hop1}><option value="ban">Mua bán</option><option value="thue">Cho thuê</option></select>
       </label>
-      {chon("dd", "5. Đặc điểm", [["", "— Không —"], ...DAC_DIEM_CHON[m]])}
+      <label className="block text-xs text-cvr-muted">2. Loại hình
+        <select value={L.slug} onChange={(e) => dat("loai", e.target.value)} className={hop1}>
+          <optgroup label="Loại hình tổng (có thành phố, phường/xã)">{dsLoai.filter((x) => x.tong).map((x) => <option key={x.slug} value={x.slug}>{x.ten}</option>)}</optgroup>
+          <optgroup label="Loại hình con">{dsLoai.filter((x) => !x.tong).map((x) => <option key={x.slug} value={x.slug}>{x.ten}</option>)}</optgroup>
+        </select>
+      </label>
+      <label className="block text-xs text-cvr-muted">3. Tỉnh thành
+        <select value={T.slug} onChange={(e) => setV({ ...v, tinh: e.target.value, noi: "", duAn: "" })} className={hop1}>{khung.tinh.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</select>
+      </label>
+      <label className="block text-xs text-cvr-muted">4. Nơi
+        <select value={noi} onChange={(e) => dat("noi", e.target.value)} className={hop1}>
+          <option value="">— Cả tỉnh —</option>
+          {T.thanhPho.length > 0 && <optgroup label="Thành phố nổi tiếng">{T.thanhPho.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
+          <optgroup label="Phường / xã">{T.phuong.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>
+          {!laNhaDat && <optgroup label="Dự án"><option value="@du-an">Dự án (gõ tên)…</option></optgroup>}
+        </select>
+        {noi === "@du-an" && <input value={v.duAn} onChange={(e) => dat("duAn", e.target.value)} placeholder="Tên dự án, vd Sun Cosmo" className={hop1} />}
+      </label>
+      <label className="block text-xs text-cvr-muted">5. Đặc điểm
+        <select value={dd?.slug ?? ""} onChange={(e) => dat("dd", e.target.value)} className={hop1} disabled={!dsDd.length}>
+          <option value="">— Không —</option>
+          {nhomDd.map((n) => <optgroup key={n} label={n}>{dsDd.filter((d) => d.nhom === n).map((d) => <option key={d.slug} value={d.slug}>{d.ten}</option>)}</optgroup>)}
+        </select>
+        {noi && !dsDd.length && <span className="mt-1 block">Đã chọn Nơi → trang không thêm đặc điểm</span>}
+      </label>
       <label className="block text-xs text-cvr-muted sm:col-span-5">URL (tự dựng theo 1–5; sửa tay được)
         <div className="mt-1 flex gap-2">
           <input value={url} onChange={(e) => { setUrlTay(e.target.value); setKq(null); }} className="w-full rounded-lg border border-cvr-line px-2 py-1.5 font-mono text-sm text-cvr-ink" />
           <button type="button" onClick={() => kiem()} className="shrink-0 rounded-lg border border-cvr-line bg-white px-3 text-sm font-semibold text-cvr-ink">Kiểm URL</button>
           <a href={url} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg border border-cvr-line bg-white px-3 py-1.5 text-sm text-cvr-ink">Mở</a>
         </div>
-        {haiDuoi && <span className="mt-1 block text-red-700">Đã chọn Loại hình thì chỉ chọn MỘT: Nơi hoặc Đặc điểm</span>}
-        {kq && <span className={`mt-1 block ${kq.ok === false ? "text-red-700" : kq.tt === "cha" ? "text-amber-700" : "text-green-700"}`}>{kq.nhan}</span>}
+        {kq && <span className={`mt-1 block ${kq.ok === false ? "text-red-700" : kq.tt === "cha" ? "text-amber-700" : "text-green-700"}`}>{kq.nhan}
+          {kq.tieuDeWeb && !v.title && <button type="button" onClick={() => setV({ ...v, title: kq.tieuDeWeb ?? "" })} className="ml-2 rounded border border-cvr-line bg-white px-1.5 text-cvr-ink">Dùng Title web</button>}</span>}
+        {kq?.lech && kq.lech.length > 0 && <span className="mt-1 block text-red-700">Title lệch URL: {kq.lech.join(" · ")}</span>}
       </label>
       {o("title", "Title Google")}{o("seed", "Seed")}{o("longtail", "Longtail")}
-      <div className="flex items-end sm:col-span-5"><button type="button" disabled={dang || haiDuoi} onClick={gui} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{dang ? "Đang kiểm URL…" : "Thêm vào bản nháp"}</button></div>
+      <div className="flex items-end sm:col-span-5"><button type="button" disabled={dang} onClick={gui} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{dang ? "Đang kiểm URL…" : "Thêm vào bản nháp"}</button></div>
     </div>
   );
 }

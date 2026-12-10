@@ -305,7 +305,7 @@ export const MAX_LOCATIONS = 5;
 // Lọc thêm = phải đọc được"). Thêm đặc điểm mới: thêm MỘT dòng ở đây là ô tìm đọc được, Lọc thêm có nút, lọc tin, địa chỉ trang đều theo.
 // [nhãn, các cách gõ không dấu]
 export const DAC_DIEM: [string, string[]][] = [
-  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien"]],
+  ["view biển", ["view bien", "huong bien", "gan bien", "sat bien", "mat bien", "ven bien", "truc dien bien"]],
   ["view sông", ["view song", "ven song", "mat song"]],
   ["mới xây", ["moi xay", "moi 100", "xay moi", "moi hoan thien", "nha moi"]],
   ["full nội thất", ["full noi that", "day du noi that", "noi that cao cap", "co noi that"]],
@@ -352,6 +352,12 @@ export type Filters = {
   verified: boolean;   // chỉ tin đã xác thực (toggle kiểu Batdongsan)
   broker: boolean;     // chỉ tin của môi giới chuyên nghiệp (toggle)
   dacDiem?: string[];  // đặc điểm (Lọc thêm) — nhãn trong dacDiemOptions, tin phải có ĐỦ
+  /** Đặc điểm RIÊNG của trang pSEO trong nhóm chung (vd "trực diện biển" trong nhóm "view biển") — không lọc thêm, chỉ xếp tin ghi đúng
+   *  đặc điểm đó lên trước (anh 10/12/2026: "phân nhóm từ khoá theo từng đặc điểm ngoài nhóm chung để hiển thị kết quả chuẩn xác") */
+  dacDiemTrang?: string;
+  /** Trang ĐANG TOP (anh 10/12/2026: "trang đã có top để nguyên, tôi chỉ việc bổ sung thêm từ khoá") — xếp tin y như trước 10/12/2026:
+   *  không áp luật giá rẻ 7 ngày, xếp theo đặc điểm, thêm tin liên quan cho trang ít tin */
+  giuThuTu?: boolean;
   keyword: string;
   // TRƯỜNG RIÊNG MỤC DỰ ÁN (chủ dự án 01/11/2026: bộ lọc chung, bổ sung cho dự án các trường theo chuẩn tra cứu dự án) — không bắt
   // buộc, Mua bán / Cho thuê không dùng: loaiDuAn = slug nhóm loại hình dự án (projectCategories), tinhTrang, chuDauTu = tên chủ đầu tư

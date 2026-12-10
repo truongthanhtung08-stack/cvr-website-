@@ -16,7 +16,7 @@ import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb
 import { getArticles } from "@/lib/contentDb";
 import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
 import { tieuDeGoogle } from "@/lib/thang";
-import { titleTep } from "@/lib/tuKhoaLoiStore";
+import { titleTep, tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";
 import { giaMoiM2 } from "@/lib/chiSoGia";
 
@@ -80,7 +80,8 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   const danhSachHetHan = motCauTruc ? theoMuc(hetHan, false) : [];
   // MỌI trục hiện kết quả qua CÙNG bộ lọc của web (pseo.ts boLocCua, anh 26/11/2026): 100% → chính xác → tương đối → liên quan,
   // mỗi mức VIP → còn hạn → hết hạn → ngày đăng. Đặc điểm / kiệt / đường đi qua ô từ khoá.
-  const boLoc = boLocCua(dk);
+  // trang ĐANG TOP (giữ bản cũ / anh ghi hạng #1–10 ở Admin): xếp tin y như trước 10/12/2026 — anh chỉ bổ sung từ khoá
+  const boLoc = { ...boLocCua(dk), ...(giuSoCu(path) || tuKhoaCuaTrang(path)?.top ? { giuThuTu: true } : {}) };
   const quaTuKhoa = !!(dk.giaRe || dk.dacDiem || dk.kiet || dk.duong);
   const soLieu = soLieuTrang(items, dk.muc, !giuSoCu(path));
   // Trang 1 máy chủ dựng sẵn (lib/ketQuaDau, 21/10/2026): HTML có tin thật khách nhìn thấy — thay khung chờ + danh sách ẩn cũ

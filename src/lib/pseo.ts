@@ -107,6 +107,8 @@ export function boLocCua(dk: DieuKien): Partial<Filters> {
   return {
     ...(tuKhoa ? { keyword: tuKhoa } : {}),
     ...(dd.length ? { dacDiem: dd } : {}),
+    // đặc điểm riêng của trang trong nhóm chung (gần biển / ven biển / trực diện biển đều qua trường "view biển"): tin ghi đúng chữ đó lên trước
+    ...(truong && dk.dacDiem ? { dacDiemTrang: dk.dacDiem.nhan } : {}),
     locations: dk.thanhPho
       ? dk.thanhPho.phuong.map((ward) => ({ province: dk.tinh.name, ward }))
       : [dk.phuong ? { province: dk.tinh.name, ward: dk.phuong } : { province: dk.tinh.name }],
@@ -121,13 +123,13 @@ export function boLocCua(dk: DieuKien): Partial<Filters> {
 }
 
 export type GiaDuoi = { slug: string; nhan: string; max: number };
-const GIA_DUOI: Record<Muc, GiaDuoi[]> = {
+export const GIA_DUOI: Record<Muc, GiaDuoi[]> = {
   ban: [1, 2, 3, 5, 10].map((t) => ({ slug: `gia-duoi-${t}-ty`, nhan: `dưới ${t} tỷ`, max: t * 1e9 })),
   thue: [3, 5, 10, 20].map((t) => ({ slug: `gia-duoi-${t}-trieu`, nhan: `dưới ${t} triệu`, max: t * 1e6 })),
 };
 
 // Trục số phòng ngủ chỉ có nghĩa với căn hộ và nhà riêng
-const CO_PHONG_NGU = ["can-ho-chung-cu", "nha-rieng", "nha"];
+export const CO_PHONG_NGU = ["can-ho-chung-cu", "nha-rieng", "nha"];
 // 1–4 phòng ngủ, khớp ĐÚNG số (cùng luật với bộ lọc phòng ngủ của web)
 const phongNguSlug = (n: number) => `${n}-phong-ngu`;
 const phongNguNhan = (n: number) => `${n} phòng ngủ`;
@@ -163,7 +165,8 @@ export const laGiaRe = (l: Listing) => giaRe.has(l.id);
 // TRỤC ĐẶC ĐIỂM THEO CHỮ TRONG TIN (anh 21/11/2026: "đặc điểm sao chỉ có giá rẻ" — làm đủ đặc điểm Google gợi ý cho Loại hình + Địa điểm):
 //   /<mục>/<loại>/<tỉnh>/<slug> · /<mục>/<tỉnh>/<slug>. Tin khớp = tiêu đề / mô tả người đăng ghi đúng ý đó (không suy đoán, không gán thêm).
 //   "mới nhất" KHÔNG có trang riêng: trang lõi đã xếp mới nhất, mọi tin kể cả hết hạn (anh 21/11/2026). Cổng index + chống trùng như mọi trục; tiêu đề = H1 = lõi + nơi + đặc điểm (không thêm tháng).
-export type DacDiem = { slug: string; nhan: string; muc?: Muc; khop: (l: Listing) => boolean };
+// chiAdmin: trang chỉ mở cho Google khi anh thêm từ khoá ở Admin (⑨) — không tự mở theo cổng, không tranh chỗ trang cũ / trang top (10/12/2026)
+export type DacDiem = { slug: string; nhan: string; muc?: Muc; khop: (l: Listing) => boolean; chiAdmin?: boolean };
 const chuTin = (l: Listing) => `${l.title ?? ""} ${l.desc ?? ""}`.toLowerCase();
 export const DAC_DIEM: DacDiem[] = [
   { slug: "giam-gia-manh", nhan: "giảm giá mạnh", muc: "ban", khop: (l) => /giảm giá|hạ giá|cắt lỗ|giảm sâu|giảm mạnh/.test(chuTin(l)) },
@@ -181,11 +184,13 @@ export const DAC_DIEM: DacDiem[] = [
   // anh 04/12/2026 (tệp Keyword Stats 8 tỉnh, 1 Title = 1 URL): "… giá tốt", "… ven biển" có Title riêng → trang riêng; tin khớp = người đăng ghi đúng chữ.
   { slug: "gia-tot", nhan: "giá tốt", khop: (l) => /giá tốt/.test(chuTin(l)) },
   { slug: "ven-bien", nhan: "ven biển", khop: (l) => /ven biển|sát biển/.test(chuTin(l)) },
+  // anh 10/12/2026 — nhóm biển: "khu vực gần biển, trực diện biển, view biển", mỗi đặc điểm một trang, kết quả đúng chữ đặc điểm lên trước
+  { slug: "truc-dien-bien", nhan: "trực diện biển", khop: (l) => /trực diện biển/.test(chuTin(l)), chiAdmin: true },
 ];
 const dacDiemCua = (muc: Muc, slug: string) => DAC_DIEM.find((d) => d.slug === slug && (!d.muc || d.muc === muc));
 // CÂU VỀ GIÁ GOM MỘT CHỖ (anh 26/11/2026: "giá rẻ / giảm giá mạnh … cho vào 1 chỗ"): giảm giá mạnh, cần bán gấp không mở trang riêng —
 // chuyển 301 về trang giá rẻ cùng mục đích + loại hình + nơi (tin xếp giá thấp → cao).
-const GOM_VE_GIA_RE = new Set(["giam-gia-manh", "can-ban-gap"]);
+export const GOM_VE_GIA_RE = new Set(["giam-gia-manh", "can-ban-gap"]);
 /** Trang giảm giá mạnh / cần bán gấp → đường trang giá rẻ tương ứng (chuyển 301); trang khác → null */
 export function trangGomVe(dk: DieuKien): string | null {
   if (!dk.dacDiem || !GOM_VE_GIA_RE.has(dk.dacDiem.slug)) return null;
@@ -742,7 +747,7 @@ function tinhTatCaTrang(tinConHan: Listing[]): Map<string, TrangPseo> {
   for (const p of m.values()) {
     const c = cha(p.dk);
     // Trang đặc điểm (giá rẻ, gần biển…): 1 tin đúng + "Bất động sản tương tự" bên dưới là đủ (anh 21/11/2026); trục khác giữ NGUONG_INDEX
-    if (!c || p.dk.huong || p.n < (p.dk.giaRe || p.dk.dacDiem ? 1 : NGUONG_INDEX)) continue;
+    if (!c || p.dk.huong || p.dk.dacDiem?.chiAdmin || p.n < (p.dk.giaRe || p.dk.dacDiem ? 1 : NGUONG_INDEX)) continue;
     const pathCha = duongDan(c);
     const nCha = m.get(pathCha)?.n ?? 0;
     // Trang thành phố: người tìm gõ tên thành phố, không gõ tên tỉnh → giữ dù gần trùng trang tỉnh
