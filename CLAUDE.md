@@ -64,12 +64,21 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 4. Google: ANH tự xin index trong Search Console (Claude CẤM xin) — ưu tiên trang vừa sửa có lượng traffic / hiển thị cao; ghi trạng thái trên Admin.
 5. Trang top (giuSoCu / TRANG_TOP) giữ Title cũ — Admin hiện chữ vàng "Web đang: …".
 
+## ⛔⛔⛔ PHÂN VIỆC TRANG · TỪ KHOÁ · INDEX (anh chốt 10/12/2026 khuya — đọc TRƯỚC mọi việc SEO / Admin)
+**ANH là người TẠO TRANG và INDEX.** Anh tạo mới, thêm, bớt, sửa, xoá (trang, URL, Title, Seed, Longtail) trên Admin → Từ khoá lõi — làm gì cũng PHẢI ĐƯỢC.
+**CẤM CHẶN ANH DƯỚI MỌI HÌNH THỨC.** Máy chỉ chặn MỘT việc: câu từ khoá trùng y hệt trong CÙNG MỘT trang. Lệch Title / URL chỉ hiện chữ báo, không chặn, không hỏi lại.
+Duyệt bao nhiêu lần, index trang nào, lúc nào — quyền anh. Claude CẤM xin index, CẤM tự ghi / bỏ bản nháp Admin.
+**TRÁCH NHIỆM CỦA CLAUDE: cấu trúc trang + on-page CHUẨN, TẤT CẢ THEO ĐÚNG BỘ LỌC — hết.** Trang đúng cấu trúc bộ lọc (loại hình cha – con, tỉnh, phường / xã theo
+danh mục hành chính mới, thành phố, dự án theo hồ sơ Admin, giá, đặc điểm) thì MỞ, có tin hay không có tin — không chuyển về trang cha; tin trên trang ra đúng như
+khách tự chọn bộ lọc (trang top cũng vậy); Title = H1 = đúng chữ Admin; URL ↔ Title ↔ trang khớp nhau. Condotel = loại con của Căn hộ chung cư (Mua bán + Cho thuê).
+Đã lên web 9b0677e6 (10/12 khuya, anh lệnh push): mở trang 0 tin · Admin hết chặn · trang top theo bộ lọc + mang Title Admin khi anh Duyệt · Condotel. Đã thử web thật:
+80/80 trang phường / xã 8 tỉnh (Mua bán + Cho thuê) mở 200.
+
 ## ⛔⛔⛔ 10/12/2026 22:40 — CẤM CHẶN ANH Ở ADMIN → TỪ KHOÁ LÕI (anh: "cấm chặn tao" · "tao thêm là phải được" · "tao xoá là phải được" · "trùng thì tại sao phải xoá")
 Thêm câu · thêm trang · nạp tệp · Duyệt: KHÔNG chặn câu có ở trang khác, KHÔNG bắt chuyển / xoá ở trang kia, KHÔNG tự bỏ câu. Một câu ở nhiều trang được.
 MỞ TRANG NÀO CŨNG ĐƯỢC (anh 22:50: "tao mở trang nào là PHẢI được", "bất cứ loại hình nào"): Thêm trang / đổi URL không chặn URL 404, URL đã có ở dòng khác — chỉ báo chữ ở form.
 Anh đang gom nhóm từ khoá theo Title — "nhà đất" và "nhà đất giá rẻ", "mua" và "bán" là KHÁC nhau. Bộ so "cùng nghĩa" `nghiaCau` (bỏ dấu, đảo chữ,
-coi mua = bán, bỏ "tại") chỉ để hiện khung "Câu trùng giữa các trang" cho anh xem — CẤM dùng để chặn. Mã: `api/admin/tu-khoa-loi/route.ts` (commit sau
-c21cc0ad, CHƯA PUSH). KHÔNG TOP GÌ HẾT (anh 22:58: "không top gì hết", "tao tự biết", "cấm chặn dưới mọi hình thức"): trang top cũng xoá / đổi URL, Title, bỏ câu được; Duyệt lên web đúng bảng anh duyệt (dấu top chỉ để xếp tin). Trùng anh tự kiểm, tự xoá; index hay không chỉ anh nói. CHỈ ANH được thêm / bớt / xoá / tạo mới (anh 23:05) — anh làm TAY trên Admin; máy không tự thêm / bỏ, Claude không tự ghi bảng / bản nháp Admin. VIỆC CỦA CLAUDE: cấu trúc trang + tin trên trang đúng như bộ lọc — hết (anh 23:00). Còn: nạp tệp (tuKhoaLoiDoc.ts) vẫn bỏ chữ lõi trang top khi đọc tệp — chưa gỡ. Lỗi phiên nhận bàn giao: bấm thử rồi "Bỏ bản nháp" đúng lúc anh đang thêm →
+coi mua = bán, bỏ "tại") chỉ để hiện khung "Câu trùng giữa các trang" cho anh xem — CẤM dùng để chặn. Mã: `api/admin/tu-khoa-loi/route.ts` (đã lên web 9b0677e6). KHÔNG TOP GÌ HẾT (anh 22:58: "không top gì hết", "tao tự biết", "cấm chặn dưới mọi hình thức"): trang top cũng xoá / đổi URL, Title, bỏ câu được; Duyệt lên web đúng bảng anh duyệt (dấu top chỉ để xếp tin). Trùng anh tự kiểm, tự xoá; index hay không chỉ anh nói. CHỈ ANH được thêm / bớt / xoá / tạo mới (anh 23:05) — anh làm TAY trên Admin; máy không tự thêm / bỏ, Claude không tự ghi bảng / bản nháp Admin. VIỆC CỦA CLAUDE: cấu trúc trang + tin trên trang đúng như bộ lọc — hết (anh 23:00). Nạp tệp (tuKhoaLoiDoc.ts) đã gỡ bỏ chữ lõi trang top (73bd6e09). Lỗi phiên nhận bàn giao: bấm thử rồi "Bỏ bản nháp" đúng lúc anh đang thêm →
 mất phần anh thêm ở /mua-ban/nha/da-nang — CẤM ghi / bỏ bản nháp khi anh có thể đang làm trên Admin.
 
 ## ⏳ 10/12/2026 22:00 — PUSH 348948a8 KHI ANH CHƯA CHO (lỗi Claude) · anh: "cấm push", "cút"
