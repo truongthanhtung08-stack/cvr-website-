@@ -103,9 +103,8 @@ ngày mới sitemap + báo Bing + gọi Google** (thay luật 05/12).
 /mua-ban/dat-nen/da-nang/phuong-hoa-xuan) — anh sửa trên Admin.
 **KHOÁ GOOGLE (gọi Google đọc lại sitemap khi Duyệt — src/lib/baoGoogleSitemap.ts) — đang dở:** ✅ dự án Google Cloud **coastalland-seo** (tài khoản
 anh) · ✅ bật Google Search Console API · ✅ tài khoản dịch vụ **sitemap-google@coastalland-seo.iam.gserviceaccount.com** · ✅ khoá JSON tải về
-Downloads: **coastalland-seo-debecb5a252d.json** · ✅ Vercel đã có GOOGLE_SA_EMAIL + GOOGLE_SA_KEY (anh dán nguyên tệp JSON — mã đọc được từ 517b8083, đã push) · ⏳ thêm email trên vào Search Console (Cài đặt → Người dùng và quyền → Thêm người dùng, quyền
-Full): lần 1 báo "email not found" (tài khoản mới chưa lan), lần 2 mất kết nối Chrome giữa chừng — mở trang kiểm đã có trong danh sách chưa, chưa
-thì thêm lại · ⏳ ANH dán vào Vercel → cvr-website → Settings → Environment Variables: GOOGLE_SA_EMAIL = client_email, GOOGLE_SA_KEY = private_key
+Downloads: **coastalland-seo-debecb5a252d.json** · ✅ Vercel đã có GOOGLE_SA_EMAIL + GOOGLE_SA_KEY (anh dán nguyên tệp JSON — mã đọc được từ 517b8083, đã push) · ✅ 11/12/2026 sáng: email trên ĐÃ có trong Search Console (Người dùng và quyền), quyền Owner, Verified · kiểm API bằng khoá: token 200,
+PUT sitemap 204 (đạt) · ⏳ ANH dán vào Vercel → cvr-website → Settings → Environment Variables: GOOGLE_SA_EMAIL = client_email, GOOGLE_SA_KEY = private_key
 (trong tệp JSON) → Redeploy (Claude CẤM nhập khoá) · sau đó anh Duyệt một lần trên Admin → dòng báo Google phải "đã gửi", không còn "Chưa cài khoá".
 **Build trên máy:** mạng chậm làm build máy thiếu trang (275/1.386, trang quá 60 giây) — không do mã (mã cho đủ 1.244 trang pSEO); Vercel dựng bình thường.
 **Còn hỏi anh:** trang 0 tin anh tự tạo — vẫn tạm về trang cha (luật 03–04/12) hay hiện ngay với tin liên quan (noindex tới khi có tin).
