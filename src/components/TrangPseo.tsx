@@ -16,7 +16,7 @@ import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb
 import { getArticles } from "@/lib/contentDb";
 import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
 import { tieuDeGoogle } from "@/lib/thang";
-import { titleTep } from "@/lib/tuKhoaLoiStore";
+import { titleTep, tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";
 import { giaMoiM2 } from "@/lib/chiSoGia";
 
@@ -45,7 +45,8 @@ export async function metadataPseo(dk: DieuKien): Promise<Metadata> {
     description,
     alternates: { canonical: path },
     openGraph: { title, description, url: path, type: "website" },
-    ...(trang?.index ? {} : { robots: { index: false, follow: true } }),
+    // TRANG ANH CÓ TRONG BẢNG ADMIN (đã Duyệt) → luôn mở cho Google: anh tạo trang + quyết index (anh 11/12/2026), máy không noindex trang anh tạo
+    ...(trang?.index || tuKhoaCuaTrang(path) ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

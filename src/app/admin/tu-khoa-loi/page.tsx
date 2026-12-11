@@ -105,7 +105,7 @@ export default function TuKhoaLoiPage() {
   };
 
   const duyet = async (lenWeb: boolean) => {
-    if (lenWeb && !confirm("Đưa bản nháp lên web?")) return;
+    if (lenWeb && !confirm(nhap || coSua ? "Đưa bản nháp lên web?" : "Duyệt lại bảng đang trên web?")) return;
     if (!lenWeb && !confirm("Bỏ bản nháp, bảng về như trên web?")) return;
     setDangGui(true);
     const j = await (await fetch(`/api/admin/tu-khoa-loi?${lenWeb ? "duyet" : "boNhap"}=1`, { method: "POST" })).json().catch(() => ({}));
@@ -181,15 +181,16 @@ export default function TuKhoaLoiPage() {
         {xem && <div className="mt-4 border-t border-cvr-line pt-4"><Bang kq={xem} /></div>}
       </div>
 
-      {(nhap || coSua) && (
+      {/* thanh Duyệt LUÔN hiện (anh 10/12/2026) — không có bản nháp thì Duyệt lại đúng bảng đang trên web */}
+      {(
         <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="mr-auto text-sm font-semibold text-cvr-ink">
-              Bản nháp chưa lên web{nhap && !coSua ? ` · ${nhap.ds.length} thay đổi${nhap.loiDoi ? " · đổi chữ lõi trang" : ""}` : ""}
+              {nhap || coSua ? "Bản nháp chưa lên web" : "Bảng đang trên web"}{nhap && !coSua ? ` · ${nhap.ds.length} thay đổi${nhap.loiDoi ? " · đổi chữ lõi trang" : ""}` : ""}
               {nhap?.tenTep && <span className="font-normal text-cvr-muted"> · {nhap.tenTep}</span>}
             </div>
             {coSua && <button type="button" onClick={napHienTai} className="rounded-lg border border-cvr-line bg-white px-3 py-2 text-sm">Xem thay đổi</button>}
-            <button type="button" disabled={dangGui} onClick={() => duyet(false)} className="rounded-lg border border-cvr-line bg-white px-3 py-2 text-sm text-cvr-body disabled:opacity-50">Bỏ nháp</button>
+            {(nhap || coSua) && <button type="button" disabled={dangGui} onClick={() => duyet(false)} className="rounded-lg border border-cvr-line bg-white px-3 py-2 text-sm text-cvr-body disabled:opacity-50">Bỏ nháp</button>}
             <button type="button" disabled={dangGui} onClick={() => duyet(true)} className="rounded-lg bg-cvr-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Duyệt — đưa lên web</button>
           </div>
           {nhap && !coSua && nhap.ds.length > 0 && (
@@ -410,7 +411,7 @@ export default function TuKhoaLoiPage() {
 // Thêm câu từ khoá cho trang ngay trên Admin (anh 03/12/2026)
 function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtail"; xong: (j: { loi?: string; longtail?: string; chuyen?: { cau: string; trang: string }[] }) => void }) {
   const [v, setV] = useState(""); const [dang, setDang] = useState(false);
-  type Kq = { ok?: boolean; message?: string; them?: number; loi?: string; longtail?: string; trung?: { cau: string; trang: string }[]; chuyen?: { cau: string; trang: string }[] };
+  type Kq = { ok?: boolean; message?: string; them?: number; loi?: string; longtail?: string; trung?: { cau: string; trang: string }[]; chuyen?: { cau: string; trang: string }[]; trungTrang?: string[] };
   const goi = async (them: string, chuyen?: boolean): Promise<Kq> =>
     (await fetch("/api/admin/tu-khoa-loi", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trang, them, nhom, chuyen }) })).json().catch(() => ({}));
   const ds = (x?: { cau: string; trang: string }[]) => (x ?? []).slice(0, 12).map((y) => `"${y.cau}" — ${y.trang}`).join("\n");
@@ -418,6 +419,7 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
     if (!v.trim() || dang) return; setDang(true);
     const j = await goi(v);
     if (j.ok) { xong(j); setV(""); }
+    if (j.trungTrang?.length) alert(`${j.trungTrang.length} câu đã có trong trang này (cùng nghĩa) — không thêm:\n${j.trungTrang.slice(0, 12).join("\n")}`);
     // câu đã thuộc trang khác: hỏi CHUYỂN sang trang này (anh 10/12/2026: "thêm cũng không được, xoá cũng không xong thì làm sao")
     const tr = j.trung ?? [];
     if (tr.length && confirm(`${j.ok ? `Đã thêm ${j.them ?? 0} câu.\n\n` : ""}${tr.length} câu đang ở trang khác:\n${ds(tr)}\n\nChuyển sang trang này (bỏ ở trang kia)?`)) {
@@ -564,9 +566,10 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
     const j = await vaNhap({ themDong: { khuVuc: T.ten, muc: v.muc === "thue" ? "Cho thuê" : "Mua bán", loaiHinh: L.ten.split(" › ").pop(), title: v.title, url, seed: v.seed, longtail: v.longtail } });
     setDang(false);
     // trùng là chặn ngay: câu đã thuộc trang khác không thêm — báo câu + trang đang chứa; Title cùng nghĩa trang khác chỉ báo
-    const jt = j as { ok?: boolean; gop?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string };
-    if (jt.ok && (jt.gop || jt.trung?.length || jt.titleTrung)) alert([jt.gop ? `URL ${url} đã có — đã thêm câu vào trang đó.` : `Đã thêm trang ${url}.`,
+    const jt = j as { ok?: boolean; gop?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string; trungTrang?: string[] };
+    if (jt.ok && (jt.gop || jt.trung?.length || jt.titleTrung || jt.trungTrang?.length)) alert([jt.gop ? `URL ${url} đã có — đã thêm câu vào trang đó.` : `Đã thêm trang ${url}.`,
       jt.trung?.length ? `${jt.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${jt.trung.slice(0, 12).map((x) => `"${x.cau}" — ${x.trang}`).join("\n")}` : "",
+      jt.trungTrang?.length ? `${jt.trungTrang.length} câu trùng trong trang (cùng nghĩa) — không thêm:\n${jt.trungTrang.slice(0, 12).join("\n")}` : "",
       jt.titleTrung ? `Title cùng nghĩa với trang ${jt.titleTrung} — nên sửa cho khác.` : ""].filter(Boolean).join("\n\n"));
     if (j.ok) xong();
   };

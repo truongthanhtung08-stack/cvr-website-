@@ -2,15 +2,16 @@ import type { MetadataRoute } from "next";
 import { getProjects, getArticles } from "@/lib/contentDb";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { getChuyenGia, NGUONG_INDEX_HO_SO } from "@/lib/chuyenGiaDb";
-import { duAnThuocNhom, NGUONG_INDEX_DANH_MUC, nhomPseo, projectCategories, rentCategories, saleCategories, soTinDanhMuc } from "@/lib/categories";
+import { duAnThuocNhom, findCategory, NGUONG_INDEX_DANH_MUC, nhomPseo, projectCategories, rentCategories, saleCategories, soTinDanhMuc } from "@/lib/categories";
 import { packages, trangTienIchDat, utilityTools } from "@/lib/packages";
 import { khuVucList, khuVucTrongDiem, slugKhuVuc, timKhuVuc } from "@/lib/khuVuc";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";
-import { banGocCua, tinDatChuan, trangIndex } from "@/lib/pseo";
+import { banGocCua, duongDan, giaiMaDanhSach, tinDatChuan, trangGomVe, trangIndex } from "@/lib/pseo";
+import { duAnTheoHoSo, phuongTheoDanhMuc } from "@/lib/trangCha";
 import { NGUONG_INDEX_CDT, nhomChuDauTu } from "@/lib/chuDauTu";
 import { duongDanTin } from "@/lib/duongDanTin";
 import { dauThang } from "@/lib/thang";
-import { ngaySuaTuKhoa } from "@/lib/tuKhoaLoiStore";
+import { ngaySuaTuKhoa, tatCaTuKhoaTrang } from "@/lib/tuKhoaLoiStore";
 import { soVungDiemTin } from "@/components/TrangDiemTin";
 
 // TỰ LÀM MỚI MỖI GIỜ. Trước đây để `force-static` (di sản thời GitHub Pages):
@@ -141,6 +142,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "daily",
         priority: 0.8,
       });
+    }
+
+    // TRANG ANH CÓ TRONG BẢNG ADMIN (đã Duyệt) → có trong sitemap (anh 11/12/2026: "url daklak lỗi không index được" — anh tạo trang + quyết
+    // index; trang đúng cấu trúc bộ lọc là mở, Google phải biết URL). Chỉ URL mở 200 đúng chính nó: giải được bộ lọc, không chuyển hướng.
+    {
+      const tinXet = [...listings, ...tinHetHan], duAn = await duAnTheoHoSo();
+      for (const [u] of tatCaTuKhoaTrang()) {
+        const m = /^\/(mua-ban|cho-thue)\/([^/]+)(?:\/(.+))?$/.exec(u);
+        if (!m) continue;
+        const muc = m[1] === "mua-ban" ? "ban" as const : "thue" as const;
+        const dk = m[3] ? giaiMaDanhSach(muc, m[2], m[3].split("/"), tinXet, phuongTheoDanhMuc, duAn) : null;
+        const mo = m[3] ? !!dk && duongDan(dk) === u && !trangGomVe(dk) : !!(findCategory(muc === "ban" ? saleCategories : rentCategories, m[2]) || timKhuVuc(m[2]));
+        if (mo) dynamic.push({ url: `${SITE}${u}`, lastModified: dauThang(now), changeFrequency: "daily", priority: 0.7 });
+      }
     }
 
     // TRANG GIÁ NHÀ ĐẤT THEO TỈNH (kế hoạch SEO 5b-D3, 27/10/2026) — chỉ tỉnh qua cổng (≥ 2 loại hình có số)

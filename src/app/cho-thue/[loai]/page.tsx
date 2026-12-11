@@ -9,6 +9,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import KhuVucLinks from "@/components/KhuVucLinks";
 import { ListingListJsonLd } from "@/components/ListJsonLd";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
+import { tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { getArticles } from "@/lib/contentDb";
 import { findCategory, rentCategories, nhomPseo, NGUONG_INDEX_DANH_MUC, soTinDanhMuc } from "@/lib/categories";
 // Trang NHÓM (Nhà, Văn phòng mặt bằng…) có trang gốc riêng — chuẩn thống nhất 17/10/2026, gộp loại hình cho dễ chọn
@@ -63,7 +64,7 @@ export async function generateMetadata({ params }: { params: Promise<{ loai: str
       description,
       alternates: { canonical: `/cho-thue/${c.slug}` },
       openGraph: { title, description, url: `/cho-thue/${c.slug}`, type: "website" },
-      ...(dmTin < NGUONG_INDEX_DANH_MUC ? { robots: { index: false, follow: true } } : {}),
+      ...(dmTin < NGUONG_INDEX_DANH_MUC && !tuKhoaCuaTrang(`/cho-thue/${c.slug}`) ? { robots: { index: false, follow: true } } : {}), // trang anh có trong bảng Admin luôn mở (11/12/2026)
     };
   }
 
@@ -86,7 +87,7 @@ export async function generateMetadata({ params }: { params: Promise<{ loai: str
     description,
     alternates: { canonical: `/cho-thue/${kv.slug}` },
     openGraph: { title, description, url: `/cho-thue/${kv.slug}`, type: "website" },
-    ...(soTinXet < NGUONG_INDEX_DANH_MUC ? { robots: { index: false, follow: true } } : {}), // cổng NGUONG_INDEX_DANH_MUC tin (2 tin từ 18/11/2026), đếm cả tin hết hạn (09/11/2026)
+    ...(soTinXet < NGUONG_INDEX_DANH_MUC && !tuKhoaCuaTrang(`/cho-thue/${kv.slug}`) ? { robots: { index: false, follow: true } } : {}), // trang anh có trong bảng Admin luôn mở (11/12/2026) · cổng NGUONG_INDEX_DANH_MUC tin (2 tin từ 18/11/2026), đếm cả tin hết hạn (09/11/2026)
   };
 }
 
