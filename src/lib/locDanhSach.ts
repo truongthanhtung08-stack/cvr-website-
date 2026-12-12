@@ -107,9 +107,11 @@ function loaiGanNghia(types: string[]): string[] {
     .filter((g) => !n.some((t) => t.includes(g)));
 }
 
-// Còn hạn trước hết hạn, rồi tin đăng / đẩy mới nhất trước (trang giá rẻ, trang đặc điểm — anh 12/12/2026)
+// Còn hạn trước hết hạn → tin VIP trước theo cấp (anh 12/12/2026: "ưu tiên VIP nếu là tin có VIP") → tin đăng / đẩy mới nhất trước
+// (trang giá rẻ, trang đặc điểm)
 const moiTruoc = (hh: Set<string>) => (a: Listing, b: Listing) =>
-  Number(hh.has(a.id)) - Number(hh.has(b.id)) || (Date.parse(b.bumpedAt ?? b.postedAt ?? "") || 0) - (Date.parse(a.bumpedAt ?? a.postedAt ?? "") || 0);
+  Number(hh.has(a.id)) - Number(hh.has(b.id)) || tierRank(hh.has(a.id) ? undefined : a.badge) - tierRank(hh.has(b.id) ? undefined : b.badge)
+  || (Date.parse(b.bumpedAt ?? b.postedAt ?? "") || 0) - (Date.parse(a.bumpedAt ?? a.postedAt ?? "") || 0);
 
 export function locDanhSach(
   items: Listing[],
@@ -511,7 +513,7 @@ export function locDanhSach(
     const bac = (l: Listing) => (ghiDung(l.title) ? 8 : 0) + (ghiDung(l.desc ?? "") ? 4 : 0) + (tieuDeNhom(l) ? 2 : 0) + (bien && venBien(l) ? 1 : 0);
     // ĐẦU TRANG TỐI ĐA 7 NGÀY (anh 12/12/2026: "7 ngày là tin có kết quả KHỚP nhất, sau đó phải đổi sang tin cập nhật mới có kết quả tương
     // tự" · "đó là tối đa — có tin cập nhật khớp thì phải đưa lên đầu"): ① tin KHỚP NHẤT (bậc cao nhất) đăng / đẩy ≤ 7 ngày, mới nhất trước →
-    // ② tin có đặc điểm còn lại (khớp nhất quá 7 ngày + khớp tương tự) → ③ tin còn lại; mỗi phần tin còn hạn trước, rồi đăng / đẩy MỚI NHẤT trước.
+    // ② tin có đặc điểm còn lại (khớp nhất quá 7 ngày + khớp tương tự) → ③ tin còn lại; mỗi phần tin còn hạn trước, tin VIP trước, rồi đăng / đẩy MỚI NHẤT trước.
     const hh = new Set(ketQuaHetHan.map((l) => l.id));
     xepNhomKhop((ds) => {
       const cao = Math.max(0, ...ds.map(bac));
