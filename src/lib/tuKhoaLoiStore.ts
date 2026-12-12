@@ -31,7 +31,8 @@ export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];
 // không ghi tháng thì giữ nguyên văn. Sitemap đã khai lastmod = ngày đổi tháng (dauThang) để Google đọc lại.
 export const doiThangTitle = (t: string, thang = thangHienTai()): string => {
   const [m, y] = thang.replace(/^tháng /, "").split("/");
-  return t.replace(/\btháng\s*\d{1,2}\/\d{4}/gi, (x) => `${x.slice(0, 5)} ${m}/${y}`).replace(/\bT\d{1,2}\/\d{4}\b/g, `T${m}/${y}`);
+  // mọi dạng tháng/năm (mm/yyyy): "T12/2026", "tháng 12/2026", "12/2026", "(09/2026)" — anh 12/12/2026: "time (mm/yyyy)" không cập nhật
+  return t.replace(/(?<![\d/])(0?[1-9]|1[0-2])\/(20\d{2})(?![\d/])/g, (_x, mm: string) => `${mm.startsWith("0") && m.length === 1 ? "0" + m : m}/${y}`);
 };
 export const titleTep = (duong: string): string | undefined => { const t = tuTrang?.[duong]?.title; return t ? doiThangTitle(t) : undefined; };
 // Ngày anh DUYỆT lần sửa gần nhất của trang (đổi Title · trang mới / đổi URL; thêm bớt Seed, Longtail không tính) — sitemap khai làm lastmod để Google đọc lại sớm (05/12/2026)

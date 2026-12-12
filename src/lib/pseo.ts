@@ -249,7 +249,7 @@ export type DieuKien = {
   dacDiem?: DacDiem;
   // TRỤC DỰ ÁN (anh 03/12/2026: "đất nền <dự án> là ra tin của dự án đó; dự án không có tin thì ra tin tương tự của trang cha — trang
   // mua bán đất nền"; "dự án nào có tin thì tự động nhảy lên"): /<mục>/<loại>/<tỉnh>/<slug dự án>. Trang chỉ có khi dự án có tin.
-  duAn?: { slug: string; ten: string };
+  duAn?: { slug: string; ten: string; theoTen?: boolean };
 };
 
 // Danh mục menu + nhóm "Nhà" chỉ dùng cho trang pSEO
@@ -285,7 +285,8 @@ export function khop(l: Listing, dk: DieuKien): boolean {
   if (dk.giaDuoi && !(l.priceVnd != null && l.priceVnd > 0 && l.priceVnd <= dk.giaDuoi.max)) return false;
   if (dk.giaRe && !laGiaRe(l)) return false;
   if (dk.dacDiem && !dk.dacDiem.khop(l)) return false;
-  if (dk.duAn && !cungDuAn(l.projectSlug || l.projectName, dk.duAn.slug)) return false;
+  if (dk.duAn && !cungDuAn(l.projectSlug || l.projectName, dk.duAn.slug)
+    && !(dk.duAn.theoTen && [l.projectName, l.title, l.diaChiTim ?? l.location].some((c) => !!c && doanTheoSlug(c, dk.duAn!.slug) !== null))) return false;
   return true;
 }
 
@@ -462,6 +463,37 @@ function timDuAnMoiLoai(tin: Listing[], muc: Muc, tinh: KhuVuc, slug: string): {
   const l = tin.find((x) => slugDuAnCuaTin(x) === slug && mucCuaTin(x) === muc && cungTen(tinhCuaTin(x), tinh.name));
   return l ? { slug, ten: l.projectName || slug } : null;
 }
+// DỰ ÁN THEO TÊN (anh 12/12/2026: "có tên, có tin là tạo được trang và URL" — "mua bán căn hộ FPT Plaza"): slug là NGUYÊN ĐOẠN tên có
+// trong tin cùng tỉnh — trường Dự án ("FPT Plaza 2", "FPT Plaza 3" → fpt-plaza), tiêu đề hoặc địa chỉ (như ô Dự án của bộ lọc web).
+// Tên trên trang = đúng đoạn chữ tin ghi (giữ dấu, hoa thường). Chỉ xét khi mã dự án / hồ sơ không khớp đúng.
+export function doanTheoSlug(chu: string, s: string): string | null {
+  const w = chu.split(/\s+/).filter(Boolean), n = s.split("-").length, gon = s.replace(/-/g, "");
+  for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= Math.min(w.length, i + n + 2); j++) {
+    const doan = w.slice(i, j).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    if (doan && (slugKhuVuc(doan) === s || slugKhuVuc(doan).replace(/-/g, "") === gon)) return doan; // "fpt-plaza3" = "FPT Plaza 3"
+  }
+  return null;
+}
+function timDuAnTheoTen(tin: Listing[], tinh: KhuVuc, slug: string): { slug: string; ten: string; theoTen: true } | null {
+  if (slug.replace(/-/g, "").length < 4) return null;
+  for (const x of tin) {
+    if (!cungTen(tinhCuaTin(x), tinh.name)) continue;
+    for (const chu of [x.projectName, x.title, x.diaChiTim ?? x.location]) {
+      const ten = chu ? doanTheoSlug(chu, slug) : null;
+      if (ten) return { slug, ten, theoTen: true };
+    }
+  }
+  return null;
+}
+// URL anh đã có trong bảng Admin → Từ khoá lõi (đã Duyệt): đoạn nơi chưa có trong tin vẫn MỞ (anh 10/12/2026: "tao mở trang nào là PHẢI được"),
+// tên lấy theo Title / câu từ khoá anh ghi cho URL đó.
+function duAnTheoBang(duong: string, slug: string): { slug: string; ten: string; theoTen: true } | null {
+  const t = tuKhoaCuaTrang(duong) as { title?: string; ds?: string[] } | undefined;
+  if (!t) return null;
+  const ten = [t.title, ...(t.ds ?? [])].map((c) => (c ? doanTheoSlug(c, slug) : null)).find(Boolean)
+    ?? slug.split("-").map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(" ");
+  return { slug, ten, theoTen: true };
+}
 // `tin` = tin còn hạn + hết hạn: tên phường/đường lấy từ chính dữ liệu, không có thì null (→ 404).
 function timPhuong(tin: Listing[], tinh: KhuVuc, slug: string): string | null {
   for (const l of tin) {
@@ -490,13 +522,14 @@ function trucCua(muc: Muc, s: string): Partial<DieuKien> | null {
 export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: Listing[], phuongMoi?: (tinh: KhuVuc, slug: string) => string | undefined,
   duAnMoi?: (slug: string) => { slug: string; ten: string } | undefined): DieuKien | null {
   const cat = findCategory(danhMuc(muc), loai);
-  // nơi: thành phố → phường/xã (tin hoặc danh mục mới) → dự án (tin hoặc hồ sơ Admin)
+  const duongNay = `${goc(muc)}/${[loai, ...rest].join("/")}`;
+  // nơi: thành phố → phường/xã (tin hoặc danh mục mới) → dự án (tin hoặc hồ sơ Admin) → tên có trong tin → URL có trong bảng Admin
   const noiCua = (tinh: KhuVuc, s: string, c?: Category): Partial<DieuKien> | null => {
     const tp = timThanhPho(tinh, s);
     if (tp) return { thanhPho: tp };
     const ph = timPhuong(tin, tinh, s) ?? phuongMoi?.(tinh, s);
     if (ph) return { phuong: ph };
-    const da = (c ? timDuAn(tin, muc, tinh, c, s) : timDuAnMoiLoai(tin, muc, tinh, s)) ?? duAnMoi?.(s);
+    const da = (c ? timDuAn(tin, muc, tinh, c, s) : timDuAnMoiLoai(tin, muc, tinh, s)) ?? duAnMoi?.(s) ?? timDuAnTheoTen(tin, tinh, s) ?? duAnTheoBang(duongNay, s);
     return da ? { duAn: da } : null;
   };
   if (cat) {

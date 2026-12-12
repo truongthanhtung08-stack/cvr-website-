@@ -175,6 +175,8 @@ async function kiemDuong(goc: string, duong: string) {
       return { ok: true, tt: "cha", cha, nhan: `Đúng cấu trúc, chưa có tin khớp → khách tạm sang ${cha}; có tin là trang tự hiện` };
     }
     if (r.status >= 500) return { ok: true, tt: "?", nhan: "Chưa kiểm được URL (máy chủ bận)" };
+    // đúng khung <mục>/[<loại>/]<tỉnh>[/<nơi>][/<đặc điểm>] mà web chưa có tên đó trong tin → Duyệt xong là trang mở (pseo.ts duAnTheoBang)
+    if (!viTriTrang(duong).sai) return { ok: true, tt: "moi", nhan: "Trang mới — Duyệt xong là mở trên web" };
     return { ok: false, tt: "sai", nhan: "URL sai cấu trúc web (404) — chọn lại Mục đích / Loại hình / Tỉnh / Nơi / Đặc điểm" };
   } catch { return { ok: true, tt: "?", nhan: "Chưa kiểm được URL" }; }
 }
