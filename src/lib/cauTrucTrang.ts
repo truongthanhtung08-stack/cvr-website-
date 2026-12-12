@@ -155,7 +155,7 @@ export function lechVoiUrl(url: string, title?: string | null): string[] {
   const dd = ddCua(b) ?? ddCua(a);
   if (!a || (dd && dd === ddCua(a))) { if (!t.includes(chuanCau(tinh.ten))) lech.push(`thiếu tỉnh "${tinh.ten}"`); }
   else if (tp || ph) { const n = tenNoi((tp ?? ph)!); if (!t.includes(n)) lech.push(`thiếu nơi "${(tp ?? ph)!.ten}"`); }
-  else if (a && !dd) { // dự án: có ít nhất hai chữ liền nhau của tên dự án (tên dài thường viết gọn)
+  else if (a && !ddCua(a)) { // dự án: có ít nhất hai chữ liền nhau của tên dự án (tên dài thường viết gọn)
     const ch = a.split("-"), co2 = ch.length < 2 ? t.includes(ch[0]) : ch.slice(1).some((_, i) => t.includes(`${ch[i]} ${ch[i + 1]}`));
     if (!co2) lech.push(`thiếu tên dự án "${a}"`);
   }
@@ -236,16 +236,11 @@ export function viTriTrang(url: string): ViTri {
   // đặc điểm theo thứ tự nhóm; thành phố + đặc điểm nằm ngay dưới trang thành phố
   const phu = kieu === 4 ? so(ddi(a)) : b ? `${a}|${so(ddi(b) + 1)}` : `${a ?? ""}|000`;
   const tenMuc = mi >= 0 ? MUC[mi][1] : "Trang khác";
-  // ĐÚNG LUẬT ĐƯỜNG DẪN WEB (pseo.giaiMaDanhSach): có loại hình → sau tỉnh tối đa MỘT đuôi; Nhà đất → tối đa hai đuôi khi là thành phố + đặc
-  // điểm ghép được, không có trang dự án; phòng ngủ chỉ loại có phòng ngủ, pháp lý chỉ khi có loại hình, nhà kiệt hẻm chỉ Nhà đất
+  // 12/12/2026 (anh: "cấm chặn dưới mọi hình thức"): <mục>/[<loại hình>/]<tỉnh>[/<nơi>][/<đặc điểm>] — nơi = thành phố · phường/xã · dự án,
+  // MỌI loại hình (cha, con, Nhà đất) × MỌI đặc điểm. Sai chỉ khi loại hình / tỉnh không có, quá hai đuôi, hoặc hai đuôi mà đuôi đầu là đặc
+  // điểm / đuôi sau không phải đặc điểm.
   let sai = false;
-  if (laMB) {
-    const L = dsLoai[li], d = dds[ddi(a)];
-    if (ti < 0 || li < 0) sai = true;
-    else if (L.slug) sai = rest.length > 1;
-    else sai = rest.length > 2 || kieu === 3 || (rest.length === 2 && !(kieu === 1 && dds[ddi(b)]?.quaThanhPho));
-    if (!sai && kieu === 4 && d) sai = !!(d.chiPhongNgu && !L.phongNgu) || !!(d.chiNhaDat && L.slug) || !!(d.chiLoai && !L.slug);
-  }
+  if (laMB) sai = ti < 0 || li < 0 || rest.length > 2 || (rest.length === 2 && (kieu === 4 || ddi(b) < 0));
   return {
     ...(sai ? { sai } : {}),
     xep: [so(ti < 0 ? 99 : ti), so(mi < 0 ? 99 : mi), so(li < 0 ? 99 : li), kieu, phu].join("|"),

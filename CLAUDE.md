@@ -73,12 +73,13 @@ danh mục hành chính mới, thành phố, dự án theo hồ sơ Admin, giá,
 khách tự chọn bộ lọc (trang top cũng vậy); Title = H1 = đúng chữ Admin; URL ↔ Title ↔ trang khớp nhau. Condotel = loại con của Căn hộ chung cư (Mua bán + Cho thuê).
 Đã lên web 9b0677e6 (10/12 khuya, anh lệnh push): mở trang 0 tin · Admin hết chặn · trang top theo bộ lọc + mang Title Admin khi anh Duyệt · Condotel. Đã thử web thật:
 80/80 trang phường / xã 8 tỉnh (Mua bán + Cho thuê) mở 200.
-**11/12/2026 sáng (CHƯA PUSH):** ① trang anh có trong bảng Admin (đã Duyệt) luôn mở cho Google (không noindex) + có trong sitemap — trước đó ~35% trang
+**11/12/2026 sáng (đã lên web b4bcb794):** ① trang anh có trong bảng Admin (đã Duyệt) luôn mở cho Google (không noindex) + có trong sitemap — trước đó ~35% trang
 trong bảng bị máy noindex vì chưa qua cổng tin (vd /mua-ban/dak-lak/gia-re: Search Console "Google không xác định được URL") · ② chống trùng câu TRONG MỘT
 TRANG theo NGHĨA (`nghiaCau`: có/không dấu, hoa thường, đảo chữ, mua = bán — "nhà đất đà nẵng" = "nha dat da nang"), câu trùng không thêm, Admin báo lại;
 trang khác vẫn không chặn · ③ nút Duyệt luôn hiện, Duyệt không cần bản nháp. Đã đo 11/12: Google KHÔNG mất trang nào (URL Inspection API: trang top vẫn
 "Đã lập chỉ mục") · khoá Google chạy (Duyệt 08:18 → Google đọc sitemap 5 giây sau, 1.992 URL, 0 lỗi) · Title Google chưa đổi = Google chưa đọc lại trang
 (vd /mua-ban/hue/gia-re đọc lần cuối 06/12) · cột Hạng Admin trống từ 04/12 vì tệp dạng Tỉnh – Mục đích – Seed – Longtail – Title – URL không có cột Hạng.
+**12/12/2026 (CHƯA PUSH — anh: "cấm chặn dưới mọi hình thức"):** ① bỏ chặn câu cùng nghĩa — chỉ bỏ câu GIỐNG Y HỆT trong cùng trang (khác dấu, đảo chữ, mua/bán = câu khác, thêm được) · ② web mở MỌI tổ hợp `<mục>/[<loại hình cha | con>/]<tỉnh>[/<thành phố | phường/xã | dự án>][/<đặc điểm>]`, cả Nhà đất + dự án, phòng ngủ / pháp lý / kiệt hẻm mọi loại hình (`pseo.ts` trucCua + noiCua) — 596/596 URL cũ đọc, Title, breadcrumb, mô tả y hệt bản cũ · ③ form Thêm trang Admin không khoá ô nào (`tu-khoa-loi/page.tsx`).
 Kiểm bằng khoá (chỉ đọc): scratchpad phiên de80d305 `soi-url.mjs` (URL Inspection) · `hieu-suat.mjs` · `sitemap-gsc.mjs`.
 
 ## ⛔⛔⛔ 10/12/2026 22:40 — CẤM CHẶN ANH Ở ADMIN → TỪ KHOÁ LÕI (anh: "cấm chặn tao" · "tao thêm là phải được" · "tao xoá là phải được" · "trùng thì tại sao phải xoá")

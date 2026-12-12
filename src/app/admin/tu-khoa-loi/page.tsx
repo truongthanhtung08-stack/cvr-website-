@@ -419,7 +419,7 @@ function ThemCau({ trang, nhom, xong }: { trang: string; nhom: "seed" | "longtai
     if (!v.trim() || dang) return; setDang(true);
     const j = await goi(v);
     if (j.ok) { xong(j); setV(""); }
-    if (j.trungTrang?.length) alert(`${j.trungTrang.length} câu đã có trong trang này (cùng nghĩa) — không thêm:\n${j.trungTrang.slice(0, 12).join("\n")}`);
+    if (j.trungTrang?.length) alert(`${j.trungTrang.length} câu đã có trong trang này — không thêm:\n${j.trungTrang.slice(0, 12).join("\n")}`);
     // câu đã thuộc trang khác: hỏi CHUYỂN sang trang này (anh 10/12/2026: "thêm cũng không được, xoá cũng không xong thì làm sao")
     const tr = j.trung ?? [];
     if (tr.length && confirm(`${j.ok ? `Đã thêm ${j.them ?? 0} câu.\n\n` : ""}${tr.length} câu đang ở trang khác:\n${ds(tr)}\n\nChuyển sang trang này (bỏ ở trang kia)?`)) {
@@ -541,13 +541,10 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
   const dsLoai = khung.loai[v.muc];
   const L = dsLoai.find((x) => x.slug === v.loai) ?? dsLoai[0];
   const T = khung.tinh.find((t) => t.slug === v.tinh) ?? khung.tinh[0];
-  const laNhaDat = !L.slug;
-  const noi = laNhaDat && v.noi === "@du-an" ? "" : v.noi; // dự án chỉ đi với loại hình
-  const laTP = T.thanhPho.some((t) => t.slug === noi);
-  // đặc điểm ghép được với Loại hình + Nơi đang chọn — đúng luật web: có loại hình thì sau tỉnh chỉ MỘT đuôi (nơi HOẶC đặc điểm);
-  // Nhà đất ghép được thành phố + đặc điểm; phòng ngủ chỉ loại có phòng ngủ; pháp lý chỉ khi có loại hình; nhà kiệt, hẻm chỉ Nhà đất
-  const hop = (d: DdK) => d.chiPhongNgu ? !laNhaDat && L.phongNgu && !noi : d.chiNhaDat ? laNhaDat && !noi : d.chiLoai ? !laNhaDat && !noi : !noi || (laNhaDat && laTP && d.quaThanhPho);
-  const dsDd = khung.dacDiem[v.muc].filter(hop);
+  // MỌI loại hình (cha, con, Nhà đất) × MỌI nơi (thành phố, phường/xã, dự án) × MỌI đặc điểm — không khoá ô nào (anh 12/12/2026: "tôi tự thêm
+  // bớt, gom nhóm, tạo mới, xoá mọi thứ — cấm chặn dưới mọi hình thức"); web mở đúng URL đó, tin lọc đúng như bộ lọc
+  const noi = v.noi;
+  const dsDd: DdK[] = khung.dacDiem[v.muc];
   const dd = dsDd.find((d) => d.slug === v.dd);
   const noiSlug = noi === "@du-an" ? slugVi(v.duAn) : noi;
   const urlDung = ["", v.muc === "thue" ? "cho-thue" : "mua-ban", L.slug, T.slug, noiSlug, dd?.slug ?? ""].filter((x, i) => i === 0 || x).join("/");
@@ -558,7 +555,6 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
   const gui = async () => {
     // MỘT TRANG = URL + TITLE + NHÓM TỪ KHOÁ (anh 10/12/2026: "nhóm từ khoá đi bởi Trang - Title Google - URL phải đồng nhất")
     // Title / Seed để trống được — anh điền sau (anh 10/12/2026: "để trống từ khoá tôi điền vào" · "cái gì cũng chặn thì sao mà làm")
-    if (noi === "@du-an" && !noiSlug) { alert("Gõ tên dự án"); return; }
     setDang(true);
     const k = await kiem();
     // URL chưa có trên web (404) vẫn thêm — chữ báo đã hiện ở form (anh 10/12/2026 22:50: "tao mở trang nào là PHẢI được")
@@ -569,14 +565,14 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
     const jt = j as { ok?: boolean; gop?: boolean; trung?: { cau: string; trang: string }[]; titleTrung?: string; trungTrang?: string[] };
     if (jt.ok && (jt.gop || jt.trung?.length || jt.titleTrung || jt.trungTrang?.length)) alert([jt.gop ? `URL ${url} đã có — đã thêm câu vào trang đó.` : `Đã thêm trang ${url}.`,
       jt.trung?.length ? `${jt.trung.length} câu KHÔNG thêm — trùng câu đã thuộc trang khác:\n${jt.trung.slice(0, 12).map((x) => `"${x.cau}" — ${x.trang}`).join("\n")}` : "",
-      jt.trungTrang?.length ? `${jt.trungTrang.length} câu trùng trong trang (cùng nghĩa) — không thêm:\n${jt.trungTrang.slice(0, 12).join("\n")}` : "",
+      jt.trungTrang?.length ? `${jt.trungTrang.length} câu trùng trong trang — không thêm:\n${jt.trungTrang.slice(0, 12).join("\n")}` : "",
       jt.titleTrung ? `Title cùng nghĩa với trang ${jt.titleTrung} — nên sửa cho khác.` : ""].filter(Boolean).join("\n\n"));
     if (j.ok) xong();
   };
   const hop1 = "mt-1 w-full rounded-lg border border-cvr-line bg-white px-2 py-1.5 text-sm text-cvr-ink";
   const o = (k: "title" | "seed" | "longtail", nhan: string) => (
     <label className="block text-xs text-cvr-muted sm:col-span-2">{nhan}
-      <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={k === "title" ? 2 : 3} placeholder={k === "title" ? "Nguyên văn Title Google — khác mọi trang khác" : "Mỗi dòng một câu — câu đã thuộc trang khác sẽ bị chặn"} className={hop1} />
+      <textarea value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} rows={k === "title" ? 2 : 3} placeholder={k === "title" ? "Nguyên văn Title Google" : "Mỗi dòng một câu"} className={hop1} />
     </label>
   );
   const nhomDd = [...new Set(dsDd.map((d) => d.nhom))];
@@ -587,7 +583,7 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
       </label>
       <label className="block text-xs text-cvr-muted">2. Loại hình
         <select value={L.slug} onChange={(e) => dat("loai", e.target.value)} className={hop1}>
-          <optgroup label="Loại hình tổng (có thành phố, phường/xã)">{dsLoai.filter((x) => x.tong).map((x) => <option key={x.slug} value={x.slug}>{x.ten}</option>)}</optgroup>
+          <optgroup label="Loại hình cha">{dsLoai.filter((x) => x.tong).map((x) => <option key={x.slug} value={x.slug}>{x.ten}</option>)}</optgroup>
           <optgroup label="Loại hình con">{dsLoai.filter((x) => !x.tong).map((x) => <option key={x.slug} value={x.slug}>{x.ten}</option>)}</optgroup>
         </select>
       </label>
@@ -597,19 +593,17 @@ function ThemTrang({ khung, xong, mau }: { khung: Khung; xong: () => void; mau?:
       <label className="block text-xs text-cvr-muted">4. Nơi
         <select value={noi} onChange={(e) => dat("noi", e.target.value)} className={hop1}>
           <option value="">— Cả tỉnh —</option>
-          {/* chỉ loại hình cha (Nhà đất · Nhà · Đất · Căn hộ chung cư) xếp theo khu vực — anh 10/12/2026: "chỉ có loại hình cha là xếp theo phường xã" */}
-          {L.tong && T.thanhPho.length > 0 && <optgroup label="Thành phố nổi tiếng">{T.thanhPho.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
-          {L.tong && <optgroup label="Phường / xã">{T.phuong.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
-          {!laNhaDat && <optgroup label="Dự án"><option value="@du-an">Dự án (gõ tên)…</option></optgroup>}
+          {T.thanhPho.length > 0 && <optgroup label="Thành phố nổi tiếng">{T.thanhPho.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>}
+          <optgroup label="Phường / xã">{T.phuong.map((t) => <option key={t.slug} value={t.slug}>{t.ten}</option>)}</optgroup>
+          <optgroup label="Dự án"><option value="@du-an">Dự án (gõ tên)…</option></optgroup>
         </select>
         {noi === "@du-an" && <input value={v.duAn} onChange={(e) => dat("duAn", e.target.value)} placeholder="Tên dự án, vd Sun Cosmo" className={hop1} />}
       </label>
       <label className="block text-xs text-cvr-muted">5. Đặc điểm
-        <select value={dd?.slug ?? ""} onChange={(e) => dat("dd", e.target.value)} className={hop1} disabled={!dsDd.length}>
+        <select value={dd?.slug ?? ""} onChange={(e) => dat("dd", e.target.value)} className={hop1}>
           <option value="">— Không —</option>
           {nhomDd.map((n) => <optgroup key={n} label={n}>{dsDd.filter((d) => d.nhom === n).map((d) => <option key={d.slug} value={d.slug}>{d.ten}</option>)}</optgroup>)}
         </select>
-        {noi && !dsDd.length && <span className="mt-1 block">Đã chọn Nơi → trang không thêm đặc điểm</span>}
       </label>
       <label className="block text-xs text-cvr-muted sm:col-span-5">URL (tự dựng theo 1–5; sửa tay được)
         <div className="mt-1 flex gap-2">

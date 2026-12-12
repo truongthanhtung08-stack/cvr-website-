@@ -312,22 +312,16 @@ export function duongDan(dk: DieuKien): string {
   if (dk.duong) return `/ban-nha-duong-${slugKhuVuc(dk.duong)}-${dk.tinh.slug}`;
   if (dk.huong) return `/phong-thuy/huong-${slugKhuVuc(dk.huong)}/${dk.cat ? `${dk.cat.slug}/` : ""}${dk.tinh.slug}`;
   const g = goc(dk.muc);
+  // ĐƯỜNG DẪN = <mục>/[<loại hình>/]<tỉnh>[/<nơi>][/<trục>] (anh 12/12/2026: "gom nhóm từ khoá theo loại hình cha con — tạo mới được"):
+  // nơi = thành phố · phường/xã · dự án; trục = mức giá · giá rẻ · đặc điểm · pháp lý · phòng ngủ · nhà kiệt, hẻm — mọi loại hình, cả Nhà đất.
+  // Một đuôi giữ y đường dẫn cũ; hai đuôi (nơi + trục) mở thêm "căn hộ Nha Trang giá rẻ", "nhà đất Hòa Xuân giá rẻ".
+  const truc = dk.giaDuoi?.slug ?? dk.phapLy?.slug ?? (dk.phongNgu ? phongNguSlug(dk.phongNgu) : dk.giaRe ? GIA_RE_SLUG : dk.kiet ? KIET_SLUG : dk.dacDiem?.slug ?? "");
   if (dk.cat) {
-    if (dk.thanhPho) return `${g}/${dk.cat.slug}/${dk.tinh.slug}/${dk.thanhPho.slug}`;
-    if (dk.duAn) return `${g}/${dk.cat.slug}/${dk.tinh.slug}/${dk.duAn.slug}`;
-    const duoi = dk.phuong
-      ? slugKhuVuc(dk.phuong)
-      : dk.giaDuoi?.slug ?? dk.phapLy?.slug ?? (dk.phongNgu ? phongNguSlug(dk.phongNgu) : dk.giaRe ? GIA_RE_SLUG : dk.dacDiem?.slug ?? "");
-    return `${g}/${dk.cat.slug}/${dk.tinh.slug}${duoi ? `/${duoi}` : ""}`;
+    const noi = dk.thanhPho?.slug ?? dk.duAn?.slug ?? (dk.phuong ? slugKhuVuc(dk.phuong) : "");
+    return [`${g}/${dk.cat.slug}/${dk.tinh.slug}`, noi, truc].filter(Boolean).join("/");
   }
-  if (dk.kiet) return `${g}/${dk.tinh.slug}/${KIET_SLUG}`;
-  // THÀNH PHỐ + ĐẶC ĐIỂM / MỨC GIÁ (anh 21/11/2026: "nhà đất nha trang dưới 2 tỷ", "… gần biển" — người tìm gõ tên thành phố)
-  if (dk.thanhPho && (dk.giaDuoi || dk.giaRe || dk.dacDiem)) return `${g}/${dk.tinh.slug}/${dk.thanhPho.slug}/${dk.giaDuoi?.slug ?? (dk.giaRe ? GIA_RE_SLUG : dk.dacDiem!.slug)}`;
-  if (dk.giaRe) return `${g}/${dk.tinh.slug}/${GIA_RE_SLUG}`;
-  if (dk.dacDiem) return `${g}/${dk.tinh.slug}/${dk.dacDiem.slug}`; // Nhà đất <tỉnh> giá rẻ (21/11/2026)
-  if (dk.giaDuoi) return `${g}/${dk.tinh.slug}/${dk.giaDuoi.slug}`; // cha tổng + mức giá (13/11/2026)
-  if (dk.thanhPho) return `${g}/${dk.tinh.slug}/${dk.thanhPho.slug}`;
-  return `${g}/${dk.tinh.slug}${dk.phuong ? `/${slugKhuVuc(dk.phuong)}` : ""}`;
+  const noi = dk.thanhPho?.slug ?? dk.duAn?.slug ?? (dk.phuong ? slugKhuVuc(dk.phuong) : "");
+  return [`${g}/${dk.tinh.slug}`, noi, truc].filter(Boolean).join("/");
 }
 
 // Tiêu đề (không kèm tháng) — dùng làm H1 + <title> (nối thêm thangHienTai()).
@@ -335,13 +329,14 @@ export function tieuDe(dk: DieuKien): string {
   // TRANG THÀNH PHỐ THUỘC TỈNH (anh 12/11/2026: "khách gõ nhà đất nha trang tháng 11, không gõ khánh hòa"): tiêu đề = lõi + TÊN THÀNH
   // PHỐ + đặc điểm, không chen tên tỉnh vào giữa câu; tỉnh nằm ở mô tả (moTa) + breadcrumb để Google vẫn hiểu Nha Trang thuộc Khánh Hòa.
   // Trang đang top / giữ bản cũ (giuSoCu) vẫn vẽ như cũ. Phường giữ kèm tỉnh (tên phường trùng nhiều tỉnh).
-  const noi = dk.thanhPho ? (giuSoCu(duongDan(dk)) ? `${dk.thanhPho.name}, ${dk.tinh.name}` : dk.thanhPho.name) : dk.phuong ? `${dk.phuong}, ${dk.tinh.name}` : dk.tinh.name;
+  const noi = dk.duAn ? dk.duAn.ten : dk.thanhPho ? (giuSoCu(duongDan(dk)) ? `${dk.thanhPho.name}, ${dk.tinh.name}` : dk.thanhPho.name) : dk.phuong ? `${dk.phuong}, ${dk.tinh.name}` : dk.tinh.name;
   if (dk.duong) return `Bán nhà đất đường ${dk.duong}, ${dk.tinh.name}`;
   if (dk.huong) return dk.cat ? `${tuKhoa(dk.cat, dk)} hướng ${dk.huong} ${noi}` : `Bán nhà đất hướng ${dk.huong} ${noi}`;
-  if (dk.cat && dk.duAn) return `${tuKhoa(dk.cat, dk)} ${dk.duAn.ten}`;
+  if (dk.cat && dk.duAn) return [tuKhoa(dk.cat, dk), dk.kiet ? "kiệt, hẻm" : "", dk.phongNgu ? phongNguNhan(dk.phongNgu) : "", dk.duAn.ten, dk.giaDuoi?.nhan ?? "", dk.giaRe ? "giá rẻ" : "", dk.dacDiem?.nhan ?? "", dk.phapLy ? `có ${dk.phapLy.nhan}` : ""].filter(Boolean).join(" ");
   if (dk.cat) {
     return [
       tuKhoa(dk.cat, dk),
+      dk.kiet ? "kiệt, hẻm" : "",
       dk.phongNgu ? phongNguNhan(dk.phongNgu) : "",
       noi,
       dk.giaDuoi ? dk.giaDuoi.nhan : "",
@@ -351,7 +346,7 @@ export function tieuDe(dk: DieuKien): string {
     ].filter(Boolean).join(" ");
   }
   if (dk.kiet) return `Bán nhà kiệt, hẻm ${noi}`;
-  return `${nhaDat(dk.muc, dk.tinh, duongDan(dk))} ${noi}${dk.giaDuoi ? ` ${dk.giaDuoi.nhan}` : ""}${dk.giaRe ? " giá rẻ" : ""}${dk.dacDiem ? ` ${dk.dacDiem.nhan}` : ""}`;
+  return `${nhaDat(dk.muc, dk.tinh, duongDan(dk))}${dk.phongNgu ? ` ${phongNguNhan(dk.phongNgu)}` : ""} ${noi}${dk.giaDuoi ? ` ${dk.giaDuoi.nhan}` : ""}${dk.giaRe ? " giá rẻ" : ""}${dk.dacDiem ? ` ${dk.dacDiem.nhan}` : ""}${dk.phapLy ? ` có ${dk.phapLy.nhan}` : ""}`;
 }
 
 // Mô tả cho Google — câu chủ dự án duyệt 24/10/2026 (mỗi trang một đoạn riêng từ chính các tin của trang, Google/AI
@@ -427,6 +422,14 @@ export function duongDanPhanCap(dk: DieuKien): Crumb[] {
     c.push({ name: dk.giaDuoi ? viHoa(dk.giaDuoi.nhan) : dacDiemNhan, href: duongDan(dk) });
     return c;
   }
+  // nơi + trục (12/12/2026): tầng nơi (thành phố / phường / dự án) rồi tầng trục
+  const trucNhan = dk.giaDuoi ? viHoa(dk.giaDuoi.nhan) : dk.phapLy ? viHoa(dk.phapLy.nhan) : dk.phongNgu ? viHoa(phongNguNhan(dk.phongNgu)) : dk.kiet ? "Nhà kiệt, hẻm" : dacDiemNhan;
+  const noiNhan = dk.duAn?.ten ?? dk.thanhPho?.name ?? dk.phuong;
+  if (noiNhan && trucNhan) {
+    const noiDk: DieuKien = { muc: dk.muc, tinh: dk.tinh, cat: dk.cat, thanhPho: dk.thanhPho, phuong: dk.phuong, duAn: dk.duAn };
+    c.push({ name: noiNhan, href: duongDan(noiDk) }, { name: trucNhan, href: duongDan(dk) });
+    return c;
+  }
   const cuoi = dk.duAn?.ten ?? dk.thanhPho?.name ?? dk.phuong ?? (dk.duong ? `Đường ${dk.duong}` : dk.huong ? `Hướng ${dk.huong}` : dk.giaDuoi ? viHoa(dk.giaDuoi.nhan)
     : dk.phapLy ? viHoa(dk.phapLy.nhan) : dk.phongNgu ? viHoa(phongNguNhan(dk.phongNgu)) : dk.kiet ? "Nhà kiệt, hẻm" : dacDiemNhan);
   if (cuoi) c.push({ name: cuoi, href: duongDan(dk) });
@@ -437,11 +440,13 @@ const viHoa = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Trang CHA — để chặn trang con trùng hệt trang cha
 export function cha(dk: DieuKien): DieuKien | null {
   const { muc, tinh, cat } = dk;
-  if (dk.duong || dk.kiet) return { muc, tinh };
+  if (dk.duong) return { muc, tinh };
   if (dk.huong) return cat ? { muc, tinh, cat } : { muc, tinh };
-  if (cat && (dk.duAn || dk.phuong || dk.thanhPho || dk.giaDuoi || dk.phapLy || dk.phongNgu || dk.giaRe || dk.dacDiem)) return { muc, tinh, cat };
+  const coTruc = !!(dk.giaDuoi || dk.phapLy || dk.phongNgu || dk.giaRe || dk.dacDiem || dk.kiet);
+  if (coTruc && (dk.duAn || dk.phuong || (cat && dk.thanhPho))) return { muc, tinh, cat, duAn: dk.duAn, phuong: dk.phuong, thanhPho: dk.thanhPho }; // nơi + trục → trang nơi
+  if (cat && (dk.duAn || dk.phuong || dk.thanhPho || coTruc)) return { muc, tinh, cat };
   if (!cat && dk.thanhPho && (dk.giaDuoi || dk.giaRe || dk.dacDiem)) return { muc, tinh, thanhPho: dk.thanhPho };
-  if (dk.phuong || dk.thanhPho || dk.giaDuoi || dk.giaRe || dk.dacDiem || cat) return { muc, tinh };
+  if (dk.phuong || dk.thanhPho || dk.duAn || coTruc || cat) return { muc, tinh };
   return null;
 }
 
@@ -450,6 +455,11 @@ export function cha(dk: DieuKien): DieuKien | null {
 const slugDuAnCuaTin = (l: Listing) => (l.projectSlug ? slugKhuVuc(l.projectSlug) : l.projectName ? slugKhuVuc(l.projectName) : "");
 function timDuAn(tin: Listing[], muc: Muc, tinh: KhuVuc, cat: Category, slug: string): { slug: string; ten: string } | null {
   const l = tin.find((x) => slugDuAnCuaTin(x) === slug && mucCuaTin(x) === muc && cungTen(tinhCuaTin(x), tinh.name) && cat.types.includes(x.type));
+  return l ? { slug, ten: l.projectName || slug } : null;
+}
+// Dự án của trang Nhà đất (không loại hình): có tin đúng mục, tỉnh — mọi loại hình
+function timDuAnMoiLoai(tin: Listing[], muc: Muc, tinh: KhuVuc, slug: string): { slug: string; ten: string } | null {
+  const l = tin.find((x) => slugDuAnCuaTin(x) === slug && mucCuaTin(x) === muc && cungTen(tinhCuaTin(x), tinh.name));
   return l ? { slug, ten: l.projectName || slug } : null;
 }
 // `tin` = tin còn hạn + hết hạn: tên phường/đường lấy từ chính dữ liệu, không có thì null (→ 404).
@@ -464,53 +474,53 @@ function timPhuong(tin: Listing[], tinh: KhuVuc, slug: string): string | null {
 
 // phuongMoi: tên phường / xã theo danh mục hành chính mới (trangCha.ts) — trang phường chưa có tin vẫn mở (anh 10/12/2026)
 // duAnMoi: dự án theo hồ sơ Admin — trang dự án chưa có tin vẫn mở
+// TRỤC sau tỉnh / sau nơi: mức giá · giá rẻ · đặc điểm · pháp lý · phòng ngủ · nhà kiệt, hẻm — đi với MỌI loại hình, kể cả Nhà đất
+// (anh 12/12/2026: "tôi tự thêm bớt, gom nhóm, tạo mới, xoá mọi thứ — cấm chặn dưới mọi hình thức"); tin trên trang lọc đúng như bộ lọc.
+function trucCua(muc: Muc, s: string): Partial<DieuKien> | null {
+  const gia = GIA_DUOI[muc].find((g) => g.slug === s);
+  if (gia) return { giaDuoi: gia };
+  if (s === GIA_RE_SLUG) return { giaRe: true };
+  const dd = dacDiemCua(muc, s);
+  if (dd) return { dacDiem: dd };
+  const pl = muc === "ban" ? PHAP_LY.find((p) => p.slug === s) : undefined;
+  if (pl) return { phapLy: pl };
+  for (const n of [1, 2, 3, 4]) if (phongNguSlug(n) === s) return { phongNgu: n };
+  return muc === "ban" && s === KIET_SLUG ? { kiet: true } : null;
+}
 export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: Listing[], phuongMoi?: (tinh: KhuVuc, slug: string) => string | undefined,
   duAnMoi?: (slug: string) => { slug: string; ten: string } | undefined): DieuKien | null {
   const cat = findCategory(danhMuc(muc), loai);
+  // nơi: thành phố → phường/xã (tin hoặc danh mục mới) → dự án (tin hoặc hồ sơ Admin)
+  const noiCua = (tinh: KhuVuc, s: string, c?: Category): Partial<DieuKien> | null => {
+    const tp = timThanhPho(tinh, s);
+    if (tp) return { thanhPho: tp };
+    const ph = timPhuong(tin, tinh, s) ?? phuongMoi?.(tinh, s);
+    if (ph) return { phuong: ph };
+    const da = (c ? timDuAn(tin, muc, tinh, c, s) : timDuAnMoiLoai(tin, muc, tinh, s)) ?? duAnMoi?.(s);
+    return da ? { duAn: da } : null;
+  };
   if (cat) {
-    if (rest.length < 1 || rest.length > 2) return null;
+    if (rest.length < 1 || rest.length > 3) return null;
     const tinh = timKhuVuc(rest[0]);
     if (!tinh) return null;
     if (rest.length === 1) return { muc, tinh, cat };
-    const s = rest[1];
-    const gia = GIA_DUOI[muc].find((g) => g.slug === s);
-    if (gia) return { muc, tinh, cat, giaDuoi: gia };
-    if (s === GIA_RE_SLUG) return { muc, tinh, cat, giaRe: true };
-    const dd = dacDiemCua(muc, s);
-    if (dd) return { muc, tinh, cat, dacDiem: dd };
-    const pl = muc === "ban" ? PHAP_LY.find((p) => p.slug === s) : undefined;
-    if (pl) return { muc, tinh, cat, phapLy: pl };
-    if (CO_PHONG_NGU.includes(cat.slug)) {
-      for (const n of [1, 2, 3, 4]) if (phongNguSlug(n) === s) return { muc, tinh, cat, phongNgu: n };
+    // <loại>/<tỉnh>/<nơi>/<trục> (12/12/2026): căn hộ Nha Trang giá rẻ, nhà mặt tiền Hải Châu dưới 5 tỷ…
+    if (rest.length === 3) {
+      const n = noiCua(tinh, rest[1], cat), t = trucCua(muc, rest[2]);
+      return n && t ? { muc, tinh, cat, ...n, ...t } : null;
     }
-    const tp = timThanhPho(tinh, s);
-    if (tp) return { muc, tinh, cat, thanhPho: tp };
-    const phuong = timPhuong(tin, tinh, s) ?? phuongMoi?.(tinh, s);
-    if (phuong) return { muc, tinh, cat, phuong };
-    const da = timDuAn(tin, muc, tinh, cat, s) ?? duAnMoi?.(s);
-    return da ? { muc, tinh, cat, duAn: da } : null;
+    const t1 = trucCua(muc, rest[1]) ?? noiCua(tinh, rest[1], cat);
+    return t1 ? { muc, tinh, cat, ...t1 } : null;
   }
   const tinh = timKhuVuc(loai);
   if (tinh && rest.length === 2) {
-    const tp2 = timThanhPho(tinh, rest[0]);
-    if (!tp2) return null;
-    const gia2 = GIA_DUOI[muc].find((g) => g.slug === rest[1]);
-    if (gia2) return { muc, tinh, thanhPho: tp2, giaDuoi: gia2 };
-    if (rest[1] === GIA_RE_SLUG) return { muc, tinh, thanhPho: tp2, giaRe: true };
-    const dd2 = dacDiemCua(muc, rest[1]);
-    return dd2 ? { muc, tinh, thanhPho: tp2, dacDiem: dd2 } : null;
+    // Nhà đất <thành phố | phường/xã> <trục> (thành phố từ 21/11; phường/xã thêm 12/12/2026)
+    const n = noiCua(tinh, rest[0]), t = trucCua(muc, rest[1]);
+    return n && t ? { muc, tinh, ...n, ...t } : null;
   }
   if (!tinh || rest.length !== 1) return null;
-  if (muc === "ban" && rest[0] === KIET_SLUG) return { muc, tinh, kiet: true };
-  const giaTinh = GIA_DUOI[muc].find((g) => g.slug === rest[0]);
-  if (giaTinh) return { muc, tinh, giaDuoi: giaTinh };
-  if (rest[0] === GIA_RE_SLUG) return { muc, tinh, giaRe: true };
-  const ddTinh = dacDiemCua(muc, rest[0]);
-  if (ddTinh) return { muc, tinh, dacDiem: ddTinh };
-  const tp = timThanhPho(tinh, rest[0]);
-  if (tp) return { muc, tinh, thanhPho: tp };
-  const phuong = timPhuong(tin, tinh, rest[0]) ?? phuongMoi?.(tinh, rest[0]);
-  return phuong ? { muc, tinh, phuong } : null;
+  const t1 = trucCua(muc, rest[0]) ?? noiCua(tinh, rest[0]);
+  return t1 ? { muc, tinh, ...t1 } : null;
 }
 
 // URL ĐÚNG CẤU TRÚC MÀ CHƯA CÓ TIN (anh 04/12/2026: "khu vực hay dự án nào chưa có tin thì đưa vào trang cha" — "có tin đúng thì tự hiện lên
@@ -519,17 +529,19 @@ export function giaiMaDanhSach(muc: Muc, loai: string, rest: string[], tin: List
 export function trangChaChuaCoTin(muc: Muc, loai: string, rest: string[], laNoiHayDuAn: (tinh: KhuVuc, slug: string) => boolean): string | null {
   const g = goc(muc);
   const laTruc = (s: string) => GIA_DUOI[muc].some((x) => x.slug === s) || s === GIA_RE_SLUG || !!dacDiemCua(muc, s)
-    || (muc === "ban" && PHAP_LY.some((p) => p.slug === s)) || [1, 2, 3, 4].some((n) => phongNguSlug(n) === s);
+    || (muc === "ban" && (PHAP_LY.some((p) => p.slug === s) || s === KIET_SLUG)) || [1, 2, 3, 4].some((n) => phongNguSlug(n) === s);
   const cat = findCategory(danhMuc(muc), loai);
   if (cat) {
-    const tinh = rest.length === 2 ? timKhuVuc(rest[0]) : null;
+    const tinh = rest.length === 2 || rest.length === 3 ? timKhuVuc(rest[0]) : null;
     if (!tinh) return null;
-    return laTruc(rest[1]) || timThanhPho(tinh, rest[1]) || laNoiHayDuAn(tinh, rest[1]) ? `${g}/${cat.slug}/${tinh.slug}` : null;
+    const laNoi = (s: string) => !!timThanhPho(tinh, s) || laNoiHayDuAn(tinh, s);
+    if (rest.length === 3) return laNoi(rest[1]) && laTruc(rest[2]) ? `${g}/${cat.slug}/${tinh.slug}` : null;
+    return laTruc(rest[1]) || laNoi(rest[1]) ? `${g}/${cat.slug}/${tinh.slug}` : null;
   }
   const tinh = timKhuVuc(loai);
   if (!tinh) return null;
   if (rest.length === 1) return laTruc(rest[0]) || laNoiHayDuAn(tinh, rest[0]) ? `${g}/${tinh.slug}` : null;
-  if (rest.length === 2 && timThanhPho(tinh, rest[0]) && laTruc(rest[1])) return `${g}/${tinh.slug}/${rest[0]}`;
+  if (rest.length === 2 && (timThanhPho(tinh, rest[0]) || laNoiHayDuAn(tinh, rest[0])) && laTruc(rest[1])) return `${g}/${tinh.slug}/${rest[0]}`;
   return null;
 }
 
