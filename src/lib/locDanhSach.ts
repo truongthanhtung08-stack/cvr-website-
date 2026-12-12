@@ -107,6 +107,10 @@ function loaiGanNghia(types: string[]): string[] {
     .filter((g) => !n.some((t) => t.includes(g)));
 }
 
+// Còn hạn trước hết hạn, rồi tin đăng / đẩy mới nhất trước (trang giá rẻ, trang đặc điểm — anh 12/12/2026)
+const moiTruoc = (hh: Set<string>) => (a: Listing, b: Listing) =>
+  Number(hh.has(a.id)) - Number(hh.has(b.id)) || (Date.parse(b.bumpedAt ?? b.postedAt ?? "") || 0) - (Date.parse(a.bumpedAt ?? a.postedAt ?? "") || 0);
+
 export function locDanhSach(
   items: Listing[],
   hetHan: Listing[],
@@ -465,14 +469,12 @@ export function locDanhSach(
   // không có tin mới thay thế), còn lại sắp xếp cập nhật theo thời gian đăng"): ① tin rẻ NHẤT trong các tin rẻ (giá/m² dưới trung bình) đăng /
   // đẩy ≤ 7 ngày ② tin rẻ còn lại ③ tin khác — ② ③ theo ngày đăng mới nhất. Chỉ khi khách chưa gõ chữ, chưa tự chọn cách xếp (trang giá rẻ, bộ lọc chọn "giá rẻ").
   if (timRe && laRe && xepMacDinh && !coTuKhoa && !timTrungTam) {
-    const la = laRe, nay = Date.now(), gia = (l: Listing) => l.priceVnd || Number.MAX_SAFE_INTEGER;
+    const la = laRe, hh = new Set(ketQuaHetHan.map((l) => l.id));
     xepNhomKhop((ds) => {
-      const re = ds.filter(la), khac = ds.filter((l) => !la(l));
-      // TIN RẺ NHẤT CHỈ ĐỨNG ĐẦU 7 NGÀY (anh 10/12/2026: "tin rẻ nhất chỉ có được 7 ngày thôi, còn lại cập nhật giá rẻ theo ngày đăng — không phải
-      // 1 tin cả 3 tháng cứ hiện trên top"): tin rẻ nhất trong các tin rẻ đăng / đẩy ≤ 7 ngày đứng đầu; quá 7 ngày không còn ưu tiên, mọi tin rẻ theo ngày đăng
-      const dau = re.filter((l) => nay - ngayTin(l) <= 7 * 864e5).sort((a, b) => gia(a) - gia(b)).slice(0, 1);
-      const moiNhat = (a: Listing, b: Listing) => ngayTin(b) - ngayTin(a);
-      const xep = [...dau, ...re.filter((l) => !dau.includes(l)).sort(moiNhat), ...khac.sort(moiNhat)];
+      // TIN RẺ ĐỨNG ĐẦU TỐI ĐA 7 NGÀY (anh 10/12/2026 "tin rẻ nhất chỉ có được 7 ngày thôi" + 12/12/2026 "có tin cập nhật khớp thì phải đưa lên
+      // đầu"): tin rẻ (giá/m² dưới trung bình) đăng / đẩy mới nhất đứng đầu — tin rẻ mới cập nhật lên đầu ngay, tin cũ tự xuống — rồi tin khác;
+      // mỗi phần tin còn hạn trước tin hết hạn.
+      const xep = [...ds.filter(la).sort(moiTruoc(hh)), ...ds.filter((l) => !la(l)).sort(moiTruoc(hh))];
       // trang "giá tốt" (cùng phân khúc giá rẻ): tin GHI ĐÚNG chữ của trang đứng đầu, rồi tới tin rẻ — anh 10/12/2026 "sắp xếp kết quả cho đúng"
       const dt = filters.dacDiemTrang && filters.dacDiemTrang !== "giá rẻ" ? ` ${normalizeVi(filters.dacDiemTrang).replace(/[^a-z0-9]+/g, " ").trim()} ` : "";
       const ghi = (l: Listing) => !!dt && ` ${normalizeVi(`${l.title} ${l.desc ?? ""}`).replace(/[^a-z0-9]+/g, " ")} `.includes(dt);
@@ -507,7 +509,15 @@ export function locDanhSach(
     const venBien = (l: Listing) => (demBien.get(noiTin(l)) ?? 0) >= 2;
     // tiêu đề + MÔ TẢ người đăng — đúng chữ trang URL dò (pseo.DAC_DIEM); không tính ô tự sinh searchText ("sổ hồng chính chủ" là pháp lý, không phải người đăng chính chủ)
     const bac = (l: Listing) => (ghiDung(l.title) ? 8 : 0) + (ghiDung(l.desc ?? "") ? 4 : 0) + (tieuDeNhom(l) ? 2 : 0) + (bien && venBien(l) ? 1 : 0);
-    xepNhomKhop((ds) => ds.map((l, i) => ({ l, i })).sort((a, b) => bac(b.l) - bac(a.l) || a.i - b.i).map((x) => x.l));
+    // ĐẦU TRANG TỐI ĐA 7 NGÀY (anh 12/12/2026: "7 ngày là tin có kết quả KHỚP nhất, sau đó phải đổi sang tin cập nhật mới có kết quả tương
+    // tự" · "đó là tối đa — có tin cập nhật khớp thì phải đưa lên đầu"): ① tin KHỚP NHẤT (bậc cao nhất) đăng / đẩy ≤ 7 ngày, mới nhất trước →
+    // ② tin có đặc điểm còn lại (khớp nhất quá 7 ngày + khớp tương tự) → ③ tin còn lại; mỗi phần tin còn hạn trước, rồi đăng / đẩy MỚI NHẤT trước.
+    const hh = new Set(ketQuaHetHan.map((l) => l.id));
+    xepNhomKhop((ds) => {
+      const cao = Math.max(0, ...ds.map(bac));
+      const dau = (l: Listing) => cao > 0 && bac(l) === cao && !hh.has(l.id) && Date.now() - ngayTin(l) <= 7 * 864e5;
+      return [...ds.filter(dau).sort(moiTruoc(hh)), ...ds.filter((l) => !dau(l) && bac(l) > 0).sort(moiTruoc(hh)), ...ds.filter((l) => bac(l) === 0).sort(moiTruoc(hh))];
+    });
   }
 
   // Đếm theo tỉnh: cùng bộ lọc đang chọn (loại hình, giá…), chỉ bỏ khu vực — lỗi 20/10/2026: "Bán condotel Đà Nẵng
