@@ -5,6 +5,7 @@ import { tierRank } from "./packages";
 import { tenTinhTuongDuong, chuanTen, chuanTenCap, newProvinceOf, oldNamesOf, phuongMoiCuaQuan, choCuCua } from "./locations";
 import { dungODienTichXayDung, dienTichSanThat, oLoaiCon } from "./listingSpec";
 import { docSo } from "@/lib/docSo";
+import { tinThuocDuAn } from "@/lib/duAnTen";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LOẠI HÌNH (sản phẩm) PHÂN THEO MỤC ĐÍCH — chuẩn Brief + Kế hoạch V3.
@@ -133,10 +134,13 @@ export function priceRangesFor(purpose: "ban" | "thue"): PriceRange[] {
 
 // Đổi chuỗi giá "28,5 tỷ" → số tỷ. "Thỏa thuận" → null
 export function priceToTy(price: string): number | null {
-  const n = docSo(price);
+  // "4,444 tỷ" là 4,444 tỷ, không phải 4.444 tỷ (17/12/2026: tin 4,444 tỷ từng lọt vào nhóm "từ 5 tỷ")
+  const n = docSo(price, { nghin3: price.includes("triệu") });
   if (Number.isNaN(n)) return null;
   return price.includes("triệu") ? n / 1000 : n;
 }
+/** Giá của tin theo TỶ: số gốc trước, chữ hiển thị sau */
+const giaTyCua = (l: { price: string; priceVnd?: number | null }) => (l.priceVnd ? l.priceVnd / 1e9 : priceToTy(l.price));
 
 export function priceInRange(ty: number | null, label: string): boolean {
   if (ty === null) return false;
@@ -312,9 +316,9 @@ export const DAC_DIEM: [string, string[]][] = [
   ["mới xây", ["moi xay", "moi 100", "xay moi", "moi hoan thien", "nha moi"]],
   ["full nội thất", ["full noi that", "day du noi that", "noi that cao cap", "co noi that"]],
   // "chính chủ" là người đăng (chủ nhà tự bán), không phải pháp lý — bỏ khỏi đây để không ép vào trường sổ hồng (21/10/2026)
-  ["sổ hồng", ["so hong", "so do", "so rieng", "phap ly ro rang"]],
+  ["sổ hồng", ["so hong", "so do", "so hong rieng", "so hong lau dai", "so rieng", "phap ly ro rang", "phap ly day du", "day du phap ly", "da co so", "co so san", "san so", "so huu lau dai"]],
   ["hẻm ô tô", ["o to", "hem o to", "oto vao nha", "duong rong"]],
-  ["gần trường", ["gan truong", "truong hoc", "gan truong dai hoc", "gan dai hoc"]],
+  ["gần trường", ["gan truong hoc", "gan truong", "truong hoc", "gan truong dai hoc", "gan dai hoc"]],
   ["gần chợ", ["gan cho", "sieu thi"]],
   ["trung tâm", ["trung tam", "gan trung tam"]],
   // ĐẶC ĐIỂM CỦA TRANG URL CÒN THIẾU NÚT (anh 10/12/2026: "bộ lọc thêm thiếu cái gì thì thêm cái đó" · "sắp xếp kết quả cho đúng"): mỗi trang
@@ -323,9 +327,25 @@ export const DAC_DIEM: [string, string[]][] = [
   ["nguyên căn", ["nguyen can"]],
   ["hồ bơi", ["ho boi", "be boi", "co ho boi"]],
   ["studio", ["studio", "can ho mini", "chung cu mini"]],
+  // ĐẶC ĐIỂM NGƯỜI DÙNG HAY GÕ (anh 17/12/2026: "các đặc điểm tôi đã ghi trong longtail đó là cách người dùng gõ, phải hiểu được" · "cần có
+  // thì bổ sung luôn") — lấy từ longtail Admin; cách viết khác của cùng một ý nằm chung dòng. Không dùng chữ bỏ dấu dễ lẫn ("kiet" ~ Võ Văn Kiệt,
+  // "o ngay" ~ "ở ngay trung tâm", "co so" ~ cơ sở).
+  ["căn góc", ["can goc", "lo goc", "goc 2 mat tien", "2 mat tien", "hai mat tien", "goc hai mat tien", "2mt"]],
+  ["kiệt hẻm", ["kiet hem", "hem ngo", "nha kiet", "nha trong hem", "trong kiet", "trong hem", "hem rong", "kiet rong", "hem thong", "kiet thong"]],
+  ["kinh doanh tốt", ["thuan tien kinh doanh", "tien kinh doanh", "kinh doanh", "dong tien tot", "dong tien", "khai thac cho thue", "dang cho thue", "khach thue on dinh", "sinh loi"]],
+  ["view pháo hoa", ["view xem phao hoa", "phao hoa", "view cau rong", "view cau", "cau rong", "view thanh pho"]],
+  ["gần công viên", ["view cong vien", "cong vien", "vet cay xanh"]],
+  ["gần sân bay", ["san bay"]],
+  ["tầng cao", ["tang cao"]],
+  ["sân vườn", ["san vuon", "nha vuon"]],
+  ["chỗ đậu xe", ["cho dau xe", "cho do xe", "cho de xe", "bai do xe", "bai dau xe", "gara", "ham xe", "san dau o to", "san dau xe"]],
+  ["đầy đủ tiện ích", ["day du tien ich", "tien ich day du", "du tien ich", "tien ich noi khu", "full tien ich"]],
+  ["khu dân cư", ["dan cu", "dan tri cao", "khu sam uat", "khu van minh", "khu yen tinh"]],
+  ["vào ở ngay", ["vao o ngay", "don vao o", "nhan nha ngay", "o lien", "san sang o"]],
+  ["nuôi thú cưng", ["thu cung", "nuoi cho meo"]],
   // GIÁ RẺ (luật 18/10/2026): KHÔNG dò chữ trong tin — là 1/3 số tin GIÁ THẤP NHẤT trong các tin đúng loại hình + khu vực khách tìm;
   // locDanhSach tính phân khúc và xếp tin rẻ lên đầu (coDacDiem luôn nhận để không loại tin)
-  ["giá rẻ", ["gia re", "re nhat", "gia tot"]],
+  ["giá rẻ", ["gia re", "re nhat", "gia tot", "giam gia manh", "gia giam manh", "giam gia", "gia giam", "giam manh", "ngot bank", "ha gia", "cat lo", "ban gap", "can gap", "gap", "ban nhanh", "ngop", "ngop bank", "duoi gia thi truong"]],
 ];
 /** Đặc điểm có nút trong Lọc thêm — "sổ hồng", "full nội thất" đã có trường riêng (Pháp lý · Nội thất) */
 export const dacDiemOptions = DAC_DIEM.map(([n]) => n).filter((n) => n !== "sổ hồng" && n !== "full nội thất");
@@ -335,8 +355,10 @@ export function dacDiemChoLoai(types: string[], dangChon: string[] = []): string
   const n = types.map((t) => normalizeVi(t));
   const laDat = n.length > 0 && n.every((t) => t.startsWith("dat"));
   const laCanHo = n.length > 0 && n.every((t) => /can ho|chung cu|condotel|officetel|penthouse|duplex|studio/.test(t));
-  return dacDiemOptions.filter((d) => dangChon.includes(d) || !((laDat && d === "mới xây") || (laCanHo && d === "hẻm ô tô")));
+  return dacDiemOptions.filter((d) => dangChon.includes(d) || !((laDat && KHONG_CO_O_DAT.has(d)) || (laCanHo && KHONG_CO_O_CAN_HO.has(d))));
 }
+const KHONG_CO_O_DAT = new Set(["mới xây", "tầng cao", "sân vườn", "chỗ đậu xe", "vào ở ngay", "nuôi thú cưng", "hồ bơi", "studio", "nguyên căn"]);
+const KHONG_CO_O_CAN_HO = new Set(["hẻm ô tô", "kiệt hẻm", "sân vườn"]);
 const tuKhoaDD = new Map(DAC_DIEM);
 /** Tin có đặc điểm này không — đọc tiêu đề + mô tả + các ô ghi tự do */
 /** "CÁCH BIỂN …" CHỈ LÀ GẦN BIỂN KHI TRONG 1 KM (anh 10/12/2026: nhóm biển "quá rộng" — "cách biển Mỹ Khê 4 km" không phải gần biển). Không ghi số
@@ -715,12 +737,13 @@ export function applyFilters<T extends FilterableListing>(items: T[], f: Filters
       const gon = (x: string) => normalizeVi(x).replace(/[^a-z0-9]/g, "");
       const p = gon(f.project);
       const dung = (item.projectSlug && gon(item.projectSlug) === p) || (item.projectName && gon(item.projectName).includes(p))
+        || tinThuocDuAn(item, { ten: f.project })
         || normalizeVi(`${item.title} ${item.diaChiTim ?? item.location}`).includes(proj);
       if (!dung) return false;
     }
     if (f.types.length && !f.types.some((t) => loaiCuaTin(item).some((x) => matchType(x, t)))) return false;
 
-    const ty = priceToTy(item.price);
+    const ty = giaTyCua(item);
     if (f.priceMin != null && (ty == null || ty < f.priceMin)) return false;
     if (f.priceMax != null && (ty == null || ty > f.priceMax)) return false;
 
@@ -780,8 +803,8 @@ export function sortListings<T extends FilterableListing>(items: T[], sort: Sort
   const byTier = (a: T, b: T) => tierRank(a.badge) - tierRank(b.badge);
   if (sort === "lien-quan") return s; // đã sắp theo độ liên quan từ trước — giữ nguyên
   if (sort === "moi") s.sort(byTier);
-  if (sort === "gia-tang") s.sort((a, b) => ((priceToTy(a.price) ?? 1e9) - (priceToTy(b.price) ?? 1e9)) || byTier(a, b));
-  if (sort === "gia-giam") s.sort((a, b) => ((priceToTy(b.price) ?? -1) - (priceToTy(a.price) ?? -1)) || byTier(a, b));
+  if (sort === "gia-tang") s.sort((a, b) => ((giaTyCua(a) ?? 1e9) - (giaTyCua(b) ?? 1e9)) || byTier(a, b));
+  if (sort === "gia-giam") s.sort((a, b) => ((giaTyCua(b) ?? -1) - (giaTyCua(a) ?? -1)) || byTier(a, b));
   if (sort === "dt-giam") s.sort((a, b) => ((areaToM2(b.area) ?? -1) - (areaToM2(a.area) ?? -1)) || byTier(a, b));
   if (sort === "gia-m2") s.sort((a, b) => ((pricePerM2(a) ?? Infinity) - (pricePerM2(b) ?? Infinity)) || byTier(a, b));
   return s;

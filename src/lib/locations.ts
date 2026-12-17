@@ -385,3 +385,24 @@ export function phuongMoiCuaQuan(tinhCu: string, quanCu: string): string[] {
   if (d.dk != null && ds[d.dk]) ra.add(ds[d.dk]);
   return [...ra];
 }
+
+// CỤM PHƯỜNG / XÃ CÙNG TÊN (anh 17/12/2026: "Nha Trang gom tất cả: Bắc, Nam, Tây Nha Trang… tương tự cho tất cả phường xã của 8 địa điểm"):
+// người tìm nói "Nha Trang", "Hội An", "Ninh Hòa", "An Nhơn" là nói cả vùng → phường mang đúng tên đó gồm thêm các phường / xã chỉ khác chữ
+// hướng hoặc số ("Bắc Nha Trang", "Hội An Đông", "Đạ Tẻh 2"). Một chiều: "Phường Bắc Nha Trang" vẫn chỉ là chính nó.
+const nhoCum = new Map<string, string[]>();
+const boCap = (x: string) => x.replace(/^(Phường|Xã|Đặc khu|Thị trấn)\s+/i, "").trim();
+export function cumPhuong(tinh: string, phuong: string): string[] {
+  const khoa = `${tinh}|${phuong}`, co = nhoCum.get(khoa);
+  if (co) return co;
+  const ds = wardsOfNew(tinh);
+  if (!ds.length) return [phuong]; // địa danh chưa nạp xong → lần sau tính lại
+  const ten = boCap(phuong);
+  const kem = ds.filter((x) => {
+    const t = boCap(x);
+    if (t === ten || !` ${t} `.includes(` ${ten} `)) return false;
+    return /^(Bắc|Nam|Đông|Tây|Trung|Thượng|Hạ|\d+)$/.test(` ${t} `.replace(` ${ten} `, " ").trim());
+  });
+  const ra = [phuong, ...kem];
+  nhoCum.set(khoa, ra);
+  return ra;
+}

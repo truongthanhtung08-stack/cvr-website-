@@ -131,6 +131,20 @@ function danhDauTrangVao() {
 }
 const laTrangVao = () => { try { return !!(history.state as Record<string, unknown> | null)?.cvrVao; } catch { return false; } };
 
+// TRANG CHA KHỚP ĐỊA CHỈ ĐANG XEM (anh 17/12/2026: "nút back phải khớp địa chỉ, dự án"): khách vào thẳng từ Google / Zalo bấm ‹ → lên đúng cấp cha
+// trong đường dẫn phân cấp của chính trang đó (tin → dự án hoặc loại hình + phường / thành phố; dự án → tỉnh) thay vì trang Mua bán chung.
+function chaTheoDuongDan(): string {
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const j = JSON.parse(s.textContent ?? "");
+      const ds: { item?: string }[] = j?.["@type"] === "BreadcrumbList" ? j.itemListElement : [];
+      const u = ds.length > 2 ? ds[ds.length - 2].item : "";
+      if (u) return new URL(u).pathname;
+    } catch { /* khối khác */ }
+  }
+  return "";
+}
+
 function docPhien(khoa: string): string {
   try { return sessionStorage.getItem(khoa) ?? ""; } catch { return ""; }
 }
@@ -261,7 +275,7 @@ export default function BackBar() {
     }
     // Chỉ khi KHÔNG có gì để lùi (mở thẳng từ link Zalo/Facebook trong tab mới)
     // mới đưa về trang cha — và trang cha luôn là đường dẫn CÓ THẬT.
-    router.push(cha);
+    router.push((["bat-dong-san", "du-an", "tin-tuc"].includes(goc) && doan.length > 1 && chaTheoDuongDan()) || cha);
   }
 
   // (18/10/2026 — chủ dự án: thanh tìm + nút điều hướng 3 trang Mua bán · Cho thuê · Dự án PHẢI GIỐNG NHAU → bỏ nút tròn nổi

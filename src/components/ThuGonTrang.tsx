@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useNhoMo } from "@/lib/useNhoMo";
 import { diemCat, veDauKhoi } from "@/lib/thuGon";
 
 // NỘI DUNG DÀI → THU GỌN, nút "Xem thêm" kiểu Batdongsan ở cuối mục Tổng quan dự án (chủ dự án 31/10/2026: "dài thì xem thêm").
@@ -11,7 +12,7 @@ const CAO = 720;
 export default function ThuGonTrang({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [dai, setDai] = useState(false);
-  const [mo, setMo] = useState(false);
+  const [mo, setMo] = useNhoMo(ref);
   const [catTai, setCatTai] = useState(CAO);
   // Cắt ngay dưới ảnh → không phủ vệt mờ (vệt mờ sẽ đè lên đáy ảnh)
   const [duoiAnh, setDuoiAnh] = useState(false);
@@ -50,7 +51,7 @@ export default function ThuGonTrang({ children, className = "" }: { children: Re
       ro.disconnect();
       document.removeEventListener("click", bam, true);
     };
-  }, []);
+  }, [setMo]);
 
   return (
     <div>
@@ -62,7 +63,7 @@ export default function ThuGonTrang({ children, className = "" }: { children: Re
       {dai && (
         // Như Batdongsan: "Xem thêm" → mở hết, "Thu gọn" nằm SÁT ngay dưới nội dung (chủ dự án 31/10/2026). Cùng kiểu nút cả web
         <div className="mt-3 flex justify-center">
-          <button type="button" onClick={() => { if (mo && ref.current) veDauKhoi(ref.current); setMo((v) => !v); }} className="nut-mo-rong">
+          <button type="button" onClick={() => { if (mo && ref.current) veDauKhoi(ref.current); setMo(!mo); }} className="nut-mo-rong">
             {mo ? "Thu gọn" : "Xem thêm"}
             <svg className={`h-4 w-4 transition-transform ${mo ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
           </button>

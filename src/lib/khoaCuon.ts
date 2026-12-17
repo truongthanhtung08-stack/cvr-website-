@@ -42,7 +42,17 @@ export function khoaCuon(): () => void {
 
 /** Về đầu trang kể cả khi đang có bảng khoá cuộn (anh 26/11/2026: chọn trường lọc xong kết quả phải hiện từ đầu trang). Đang khoá
  *  thì scrollTo không có tác dụng và lúc nhả khoá trang trả về chỗ cũ → đặt chỗ trả về = 0. Không khoá thì cuộn ngay. */
+// Chỗ khách ĐANG ĐỨNG ngay trước khi lọc kéo trang về đầu → ‹ từ trang kết quả về lại đúng chỗ đó, không phải đầu trang (anh 17/12/2026:
+// "qua lại phải về đúng chỗ đang đứng"). ScrollTopOnRoute đọc khi lưu vị trí.
+let choVuaDung: { url: string; y: number } | null = null;
+export function viTriCanLuu(url: string, y: number): number {
+  if (choVuaDung?.url !== url) return y;
+  if (y > 0) { choVuaDung = null; return y; } // khách đã cuộn tiếp trên trang này → theo chỗ mới
+  return choVuaDung.y;
+}
 export function veDauTrang(): void {
+  const y = dangMo > 0 ? viTri : window.scrollY;
+  if (y > 0) choVuaDung = { url: window.location.pathname + window.location.search, y };
   if (dangMo > 0) { viTri = 0; document.body.style.top = "0px"; }
   else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 }

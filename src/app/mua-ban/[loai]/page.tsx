@@ -9,7 +9,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import KhuVucLinks from "@/components/KhuVucLinks";
 import { ListingListJsonLd } from "@/components/ListJsonLd";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
-import { tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
+import { titleTep, tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { getArticles } from "@/lib/contentDb";
 import { findCategory, saleCategories, nhomPseo, NGUONG_INDEX_DANH_MUC, soTinDanhMuc } from "@/lib/categories";
 // Trang NHÓM (Nhà, BĐS nghỉ dưỡng…) có trang gốc riêng — chuẩn thống nhất 17/10/2026, gộp loại hình cho dễ chọn
@@ -45,6 +45,8 @@ export function generateStaticParams() {
   ];
 }
 
+// Title = H1: Title Admin khi anh ghi cho URL; chưa ghi thì chữ mặc định (17/12/2026)
+const tieuDeLoai = (c: { slug: string; title: string }) => titleTep(`/mua-ban/${c.slug}`) ?? `${c.title} ${thangHienTai()}`;
 const tinhCua = (location: string) => location.split(",").pop()?.trim() ?? "";
 
 export async function generateMetadata({ params }: { params: Promise<{ loai: string }> }): Promise<Metadata> {
@@ -56,7 +58,7 @@ export async function generateMetadata({ params }: { params: Promise<{ loai: str
     const tatCa = await getListings().catch(() => []);
     // Cổng đếm CẢ tin hết hạn — một luật với trang pSEO <loại>/<tỉnh> (getTinXetTrang, anh chốt 29/10 + 09/11/2026)
     const dmTin = soTinDanhMuc(await getTinXetTrang().catch(() => tatCa), c, "ban");
-    const title = `${c.title} ${thangHienTai()}`;
+    const title = tieuDeLoai(c);
     // Mô tả có số liệu thật của các tin trong danh mục — câu chủ dự án duyệt 24/10/2026 (lib/pseo moTaSoLieu)
     const tinDm = tatCa.filter((l) => !l.banSao && ((l.purpose ?? "ban") === "thue" ? "thue" : "ban") === "ban" && c.types.includes(l.type));
     const description = moTaSoLieu(c.title, tinDm, "ban", !giuSoCu(`/mua-ban/${loai}`)) ?? moTaDu(c.desc);
@@ -145,7 +147,7 @@ export default async function DanhMucMuaBanPage({ params }: { params: Promise<{ 
               giá cho cả thành phố là sai luật "giá khu vực = số liệu đúng khu vực". Có số liệu chuẩn
               (docs/YEU-CAU-COWORK-LICH-SU-GIA.md) mới làm lại. */}
           <TuKhoaPhoBien loi={loiNhom(`/mua-ban/${kv.slug}`) ?? kv.name} ds={tuKhoaTrang(`/mua-ban/${kv.slug}`, [...listings, ...hetHan])} />
-          <LienKetPseo nhom={nhomLienKet} kieuGoogle />
+          <LienKetPseo nhom={nhomLienKet} path={`/mua-ban/${kv.slug}`} />
           <KhuVucLinks base="/mua-ban" demTheoTinh={demTheoTinh} tinhDangXem={kv.name} />
         </main>
         <Footer />
@@ -160,7 +162,7 @@ export default async function DanhMucMuaBanPage({ params }: { params: Promise<{ 
       {/* ItemList cho Google (28/10/2026, kế hoạch từ khoá — On-page nhóm A): đúng các tin trang đang hiện, cùng thứ tự. Không hiện gì
           trên màn hình. Trang đã lên Google (TRANG_DONG_BANG) giữ nguyên bản cũ. */}
       {!TRANG_DONG_BANG.has(`/mua-ban/${c!.slug}`) && (
-        <ListingListJsonLd items={ketQuaDau.trang} heading={`${c!.h1} ${thangHienTai()}`} path={`/mua-ban/${c!.slug}`} />
+        <ListingListJsonLd items={ketQuaDau.trang} heading={tieuDeLoai(c!)} path={`/mua-ban/${c!.slug}`} />
       )}
       <Header />
       <main className="flex-1 bg-white">
@@ -172,12 +174,12 @@ export default async function DanhMucMuaBanPage({ params }: { params: Promise<{ 
         />
         <ListingBrowser
           purpose="ban"
-          heading={`${c!.h1} ${thangHienTai()}`}
+          heading={tieuDeLoai(c!)}
           nguon="ban" ketQuaDau={ketQuaDau}
           articles={goiNheBaiViet(articles)}
           initialTypes={c!.types}
         />
-        <LienKetPseo nhom={lienKetLoaiHinh("ban", c!, listings)} kieuGoogle />
+        <LienKetPseo nhom={lienKetLoaiHinh("ban", c!, listings)} path={`/mua-ban/${c!.slug}`} />
         <KhuVucLinks base="/mua-ban" demTheoTinh={demTheoTinh} trangLoai={TRANG_DONG_BANG.has(`/mua-ban/${c!.slug}`) ? undefined : lienKetLoaiHinh("ban", c!, listings)[0]?.links} tieuDe={`${c!.h1} theo khu vực`} />
       </main>
       <Footer />

@@ -1,5 +1,6 @@
 "use client";
 
+import { veDauTrang } from "@/lib/khoaCuon";
 import { useDiaDanh } from "@/lib/useDiaDanh";
 import { batDauTim, xongTim } from "@/components/VachTim";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -155,8 +156,10 @@ export default function ProjectsBrowser({
   }, []);
   const [q, setQ] = useState("");
   const [boLoc, setBoLoc] = useState<Filters>(emptyFilters);   // Khu vực + Dự án — hàng trường lọc chung
+  // Khách chọn / đổi / bỏ bất kỳ trường lọc nào → kết quả hiện từ ĐẦU TRANG, như Mua bán · Cho thuê (anh 17/12/2026)
+  const doiBoLoc: typeof setBoLoc = (x) => { veDauTrang(); setBoLoc(x); };
   const province = boLoc.locations.length === 1 && !boLoc.locations[0].district && !boLoc.locations[0].ward ? boLoc.locations[0].province : ALL;
-  const setProvince = (p: string) => setBoLoc((b) => ({ ...b, project: "", locations: p === ALL ? [] : [{ province: p }] }));
+  const setProvince = (p: string) => doiBoLoc((b) => ({ ...b, project: "", locations: p === ALL ? [] : [{ province: p }] }));
   // NHẬN TỪ KHOÁ TỪ TRANG CHỦ: bấm tab "Dự án" ở Hero rồi tìm → nhảy sang
   // /du-an?q=... , ô tìm ở đây phải tự điền và lọc ngay (trước đây bỏ qua ?q=).
   useEffect(() => {
@@ -258,7 +261,7 @@ export default function ProjectsBrowser({
 
 
   const hasActive = q.trim() !== "" || boLoc.locations.length > 0 || !!boLoc.project || !!boLoc.loaiDuAn?.length || boLoc.types.length > 0 || !!boLoc.tinhTrang || !!boLoc.chuDauTu;
-  const reset = () => { setQ(""); setBoLoc(emptyFilters()); };
+  const reset = () => { setQ(""); doiBoLoc(emptyFilters()); };
 
 
   // ── CHẠY TÌM (nút Tìm · Enter · bấm gợi ý · bấm "Xong" ở bảng lọc) ──────────
@@ -348,7 +351,7 @@ export default function ProjectsBrowser({
   const gD = nhapDa ?? boLoc;
   const setND = (fn: (b: Filters) => Filters) => setNhapDa((n) => fn(n ?? boLoc));
   const moNhapDa = (mo: boolean) => { if (!mo) setNhapDa(null); };
-  const apDungDa = (close: () => void) => { const n = nhapDa; close(); if (n) setBoLoc(n); chayTim(); };
+  const apDungDa = (close: () => void) => { const n = nhapDa; close(); if (n) doiBoLoc(n); chayTim(); };
   const chipLoc = (
     <FilterDropdownGroup>
       <FilterDropdown label="Toàn quốc" tieuDe="Khu vực" giuCo summary={nhanNoi(boLoc.locations)} active={boLoc.locations.length > 0} panelClassName="w-96" className="shrink-0 sm:min-w-0 sm:flex-1" onMo={moNhapDa}>
@@ -359,7 +362,7 @@ export default function ProjectsBrowser({
         {({ close }) => <><DaChon muc={loaiTheoCha(gD.types, CAY_LOAI_DU_AN).map((g) => ({ nhan: g.nhan, bo: () => setND((b) => ({ ...b, types: b.types.filter((x) => !g.cac.includes(x)) })) }))} macDinh="Tất cả loại hình" /><PanelLoaiBdsDuAn value={gD.types} onChange={(types) => setND((b) => ({ ...b, types, loaiDuAn: [] }))} dem={demLoaiBds} /><NutXem nhan={nhanXemDuAn} onClick={() => apDungDa(close)} onReset={() => setND((b) => ({ ...b, types: [], loaiDuAn: [] }))} /></>}
       </FilterDropdown>
       <FilterDropdown label="Chủ đầu tư" summary={boLoc.chuDauTu ?? ""} active={!!boLoc.chuDauTu} panelClassName="w-80" className="shrink-0 sm:min-w-0 sm:flex-1">
-        {({ close }) => <><DaChon muc={boLoc.chuDauTu ? [{ nhan: boLoc.chuDauTu, bo: () => setBoLoc((b) => ({ ...b, chuDauTu: "" })) }] : []} onBoHet={() => setBoLoc((b) => ({ ...b, chuDauTu: "" }))} /><PanelChuDauTu ds={dsChuDauTu} hienSan={boLoc.locations.length > 0 || !!boLoc.loaiDuAn?.length || !!boLoc.project || !!boLoc.tinhTrang} value={boLoc.chuDauTu} onChange={(chuDauTu) => setBoLoc((b) => ({ ...b, chuDauTu }))} onApply={() => { apDung(close); }} /></>}
+        {({ close }) => <><DaChon muc={boLoc.chuDauTu ? [{ nhan: boLoc.chuDauTu, bo: () => doiBoLoc((b) => ({ ...b, chuDauTu: "" })) }] : []} onBoHet={() => doiBoLoc((b) => ({ ...b, chuDauTu: "" }))} /><PanelChuDauTu ds={dsChuDauTu} hienSan={boLoc.locations.length > 0 || !!boLoc.loaiDuAn?.length || !!boLoc.project || !!boLoc.tinhTrang} value={boLoc.chuDauTu} onChange={(chuDauTu) => doiBoLoc((b) => ({ ...b, chuDauTu }))} onApply={() => { apDung(close); }} /></>}
       </FilterDropdown>
       {/* Trường "Dự án" BỎ khỏi bộ lọc trang Dự án (chủ dự án 07/11/2026) — tìm dự án theo tên bằng ô tìm */}
       <FilterDropdown label="Lọc thêm" summary={boLoc.tinhTrang ? `Lọc thêm (${dsTinhTrang(boLoc.tinhTrang).length})` : ""} active={!!boLoc.tinhTrang} panelClassName="w-80" className="shrink-0 sm:min-w-0 sm:flex-1" onMo={moNhapDa}>
@@ -527,7 +530,7 @@ export default function ProjectsBrowser({
             nút Làm mới, Xem bản đồ y hệt; chỉ khác HÀNG TRƯỜNG LỌC của dự án và gợi ý khi gõ (dự án khớp tên / chủ đầu tư). Lọc tại chỗ. */}
         <FilterBar
           value={{ ...boLoc, keyword: q }}
-          onChange={(nf) => { setQ(nf.keyword); setBoLoc({ ...nf, keyword: "" }); }}
+          onChange={(nf) => { setQ(nf.keyword); doiBoLoc({ ...nf, keyword: "" }); }}
           onSearch={() => chayTim()}
           onMap={() => setMapMode((v) => !v)}
           mapActive={mapMode}
@@ -554,7 +557,7 @@ export default function ProjectsBrowser({
             <h2 className="sr-only text-xl font-semibold tracking-tight text-cvr-ink sm:not-sr-only sm:text-2xl">{tieuDe}</h2>
           ) : (
             // HIỆN tiêu đề trên điện thoại (anh 08/11/2026: "sao lại bỏ tiêu đề Dự án") — trước ẩn vì thanh "‹ Dự án" đã ghi tên, nhưng thanh đó đã bỏ ở trang danh sách từ 02/11
-            <h1 className="text-xl font-semibold tracking-tight text-cvr-ink sm:text-2xl">{tieuDe}</h1>
+            <><h1 className="text-xl font-semibold tracking-tight text-cvr-ink sm:text-2xl">{tieuDe}</h1><h2 className="sr-only">Danh sách {tieuDe}</h2></>
           )}
           {/* bỏ câu "Dự án căn hộ, khu đô thị và nghỉ dưỡng đang được cập nhật trên Coastal Land." (anh 07/11/2026 — chú thích thừa) */}
         </div>

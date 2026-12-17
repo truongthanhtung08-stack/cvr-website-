@@ -10,6 +10,9 @@ import LienKetPseo from "@/components/LienKetPseo";
 import { HomeExpandProvider, HomeCollapsible } from "@/components/HomeExpand";
 import { getProjects, getProjectsNoiBat, getArticles } from "@/lib/contentDb";
 import { getListings } from "@/lib/listingsDb";
+import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
+import TuKhoaCuaTrang from "@/components/TuKhoaCuaTrang";
 import { getProjectBanners } from "@/lib/siteContent";
 import { demDuAnTheoTinh, dongTraCuu, nhomTraCuu } from "@/lib/traCuuDuAn";
 
@@ -18,10 +21,14 @@ import { demDuAnTheoTinh, dongTraCuu, nhomTraCuu } from "@/lib/traCuuDuAn";
 // (Diamond → Gold → Silver) đứng đầu, rồi các dự án khác. /du-an/tra-cuu tự chuyển về đây.
 const HANG: Record<string, number> = { diamond: 0, gold: 1, silver: 2 };
 
-export const metadata: Metadata = {
+const tieuDeTrang = () => titleTep("/du-an") ?? "Dự án bất động sản"; // Title = H1 = Title Admin khi anh ghi (17/12/2026)
+export const generateMetadata = async (): Promise<Metadata> => {
+  await napTuKhoaLoi();
+  return {
   alternates: { canonical: "/du-an" },
-  title: "Dự án bất động sản",
+  title: tieuDeTrang(),
   description: "Tra cứu dự án bất động sản: tên dự án, chủ đầu tư, vị trí, loại hình, tình trạng, hình ảnh — cập nhật hằng tuần.",
+  };
 };
 
 export default async function DuAnPage() {
@@ -34,7 +41,7 @@ export default async function DuAnPage() {
   return (
     <>
       {/* Danh sách cho Google: MỌI dự án có hồ sơ (nổi bật + tra cứu) — dự án mới chỉ từ tin chưa có trang mở cho Google nên không khai */}
-      <ProjectListJsonLd items={[...xep, ...tatCa.filter((x) => !xep.some((y) => y.slug === x.slug))]} heading="Dự án bất động sản" path="/du-an" />
+      <ProjectListJsonLd items={[...xep, ...tatCa.filter((x) => !xep.some((y) => y.slug === x.slug))]} heading={tieuDeTrang()} path="/du-an" />
       <BreadcrumbJsonLd items={[{ name: "Dự án", href: "/du-an" }]} />
       <Header />
       <main className="flex-1 bg-white">
@@ -44,13 +51,14 @@ export default async function DuAnPage() {
             <ProjectsBrowser
               projects={xep}
               articles={articles}
-              tieuDe="Dự án bất động sản"
+              tieuDe={tieuDeTrang()}
               traCuu={traCuu}
               hero={<Hero banners={projBanners} heightClass="aspect-[2/1] sm:aspect-auto sm:h-[300px]" search={false} />}
             />
           </div>
           <HomeCollapsible>
             <KhuVucLinks base="/du-an" demTheoTinh={demDuAnTheoTinh(projects)} />
+            <TuKhoaCuaTrang path="/du-an" />
             <LienKetPseo nhom={nhomTraCuu(projects)} />
           </HomeCollapsible>
         </HomeExpandProvider>

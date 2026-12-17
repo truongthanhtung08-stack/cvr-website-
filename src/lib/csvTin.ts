@@ -6,6 +6,7 @@
 // như tin đăng tay). Mọi kiểm tra làm ở đây, trang admin chỉ hiển thị kết quả.
 // ============================================================================
 
+import { isVideoUrl, laAnhHayVideo } from "@/lib/media";
 import { loiTinSeo, type TinKiem } from "@/lib/kiemTinSeo";
 import { saleTypeGroups, rentTypeGroups, normalizeVi } from "@/lib/filters";
 import { nhomChonLoaiHinh, tenLoaiHinhMenu, tachChonLoaiHinh } from "@/lib/categories";
@@ -589,7 +590,7 @@ function docMotDong(header: string[], cells: string[], soDong: number): ParsedRo
   const anh = [
     ...tachDanhSachAnh(lay(COT.anh)),
     ...(laDanhSachTenAnh(maAnhRaw) ? tachDanhSachAnh(maAnhRaw) : []),
-  ];
+  ].filter(laAnhHayVideo);
 
   // Chỉ giữ làm "mã gom ảnh theo tiền tố" khi ô đó thực sự là MÃ (tin01), còn nếu
   // là danh sách tên ảnh thì đã gộp vào danh sách ảnh phía trên.
@@ -600,7 +601,7 @@ function docMotDong(header: string[], cells: string[], soDong: number): ParsedRo
 
   // VIDEO xếp SAU ảnh trong cùng cột images — trang chi tiết tự tách ra mục Video.
   // Video KHÔNG thay được ảnh: tin chỉ có video vẫn báo thiếu ảnh ở trên.
-  const video = tachDanhSachAnh(lay(COT.video)).filter(laLinkAnh);
+  const video = tachDanhSachAnh(lay(COT.video)).filter((x) => laLinkAnh(x) && isVideoUrl(x)); // link phát lẻ của trang nguồn (.m3u8) không phải video web phát được → bỏ
 
   const ten = lay(COT.lienHeTen);
   // ── SỐ ĐIỆN THOẠI NGƯỜI ĐĂNG ───────────────────────────────────────────────

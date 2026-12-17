@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DanhSachThuGon from "@/components/DanhSachThuGon";
 import { khuVucList, khuVucTrongDiem, slugKhuVuc } from "@/lib/khuVuc";
 
 // ============================================================================
@@ -51,7 +52,7 @@ export default function KhuVucLinks({
     <section className={`mx-auto max-w-7xl px-4 ${sat ? "-mt-7 pb-4 lg:-mt-4" : "pb-14"} sm:px-6 lg:px-8`}>
       <div className="rounded-2xl border border-cvr-line bg-white p-5 shadow-lux lg:rounded-xl lg:border-0">
         <h2 className="text-base font-semibold tracking-tight text-cvr-ink sm:text-lg">{nhan}</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <DanhSachThuGon anBangCss soHien={8} className="mt-3 flex flex-wrap gap-2">
           {coTrangLoai ? trangLoai!.map((l) => (
             <Link
               key={l.href}
@@ -73,7 +74,7 @@ export default function KhuVucLinks({
               </Link>
             );
           })}
-        </div>
+        </DanhSachThuGon>
       </div>
     </section>
   );

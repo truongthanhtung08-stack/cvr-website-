@@ -269,10 +269,11 @@ function TieuDeChuong({ so, ten }: { so: string; ten: string }) {
   );
 }
 
-export default function BaoCaoThiTruong({ vung, xemThu = false, vungDau }: { vung: SoVung[]; xemThu?: boolean; vungDau?: string }) {
+export default function BaoCaoThiTruong({ vung, xemThu = false, vungDau, tieuDe }: { vung: SoVung[]; xemThu?: boolean; vungDau?: string; tieuDe?: string }) {
   // KHU VỰC NÀO ĐỦ SỐ THÌ HIỆN (anh 13/11/2026) — trang công khai chỉ có tab khu vực đủ số; Admin xem trước hiện đủ 3 khu vực
   const coSo = xemThu ? vung : vung.filter((x) => x.du);
-  const [chon, setChonGoc] = useState(vungDau ?? (coSo.find((x) => x.du) ?? coSo[0] ?? vung[0]).vung.id);
+  const dau = vungDau ?? (coSo.find((x) => x.du) ?? coSo[0] ?? vung[0]).vung.id;
+  const [chon, setChonGoc] = useState(dau);
   // Trang công khai: mỗi khu vực một địa chỉ /diem-tin-thi-truong/<khu vực> (anh 14/11/2026) — bấm tab đổi địa chỉ theo, bấm menu sang trang khác thì tab theo
   useEffect(() => { if (vungDau) setChonGoc(vungDau); }, [vungDau]);
   const setChon = (id: string) => {
@@ -325,13 +326,13 @@ export default function BaoCaoThiTruong({ vung, xemThu = false, vungDau }: { vun
 
       {chuaCo ? (
         <div className="mt-6">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-cvr-ink sm:text-[32px]">Điểm tin thị trường {v.vung.ten}</h1>
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-cvr-ink sm:text-[32px]">{tieuDe && chon === dau ? tieuDe : `Điểm tin thị trường ${v.vung.ten}`}</h1>
           <p className="mt-2 text-base text-cvr-muted">Báo cáo khu vực này đang được cập nhật.</p>
         </div>
       ) : (<>
       <div className="mt-6 border-b border-cvr-line pb-5">
         <p className="text-[13px] font-semibold tracking-[0.18em] text-cvr-ink">COASTAL <span className="text-cvr-gold">LAND</span> · ĐIỂM TIN THỊ TRƯỜNG</p>
-        <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-tight text-cvr-ink sm:text-[32px]">Điểm tin thị trường {v.vung.ten}</h1>
+        <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-tight text-cvr-ink sm:text-[32px]">{tieuDe && chon === dau ? tieuDe : `Điểm tin thị trường ${v.vung.ten}`}</h1>
         <p className="mt-1 text-sm font-medium text-cvr-muted">Quý {q.replace(/^Q/, "")}</p>
         {dn.length > 0 && (
           <div className="mt-4 rounded-2xl bg-cvr-surface p-4 sm:p-5">

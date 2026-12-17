@@ -184,6 +184,8 @@ function cayCua(tinhMoi: string, chiTinhCu?: string): MucCay[] {
   const ds: MucCay[] = [];
   const pm = provincesNew.find((p) => p.name === tinhMoi);
   for (const w of pm?.wards ?? []) ds.push({ n: nn(w), cap: "w", hit: { province: tinhMoi, ward: w, label: `${w}, ${tinhMoi}` } });
+  // "Xuân Hương - Đà Lạt", "Chân Mây - Lăng Cô": khách hay gõ phần tên đầu ("nhà đất Xuân Hương Lâm Đồng", longtail Admin 17/12/2026)
+  for (const w of pm?.wards ?? []) if (w.includes(" - ")) ds.push({ n: nn(w.split(" - ")[0]), cap: "w", hit: { province: tinhMoi, ward: w, label: `${w}, ${tinhMoi}` } });
   for (const po of provincesOld) {
     if (po.newName !== tinhMoi || (chiTinhCu && po.name !== chiTinhCu)) continue;
     for (const d of po.districts) {
@@ -741,19 +743,29 @@ function bocPhongNgu(nq: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-// "dưới 3 tỷ" · "từ 2 đến 5 tỷ" · "500 triệu" → khoảng giá (đơn vị TỶ)
-function bocGia(nq: string): { min: number | null; max: number | null } {
-  const soTy = (s: string, dv: string) => (dv.startsWith("tr") ? Number(s.replace(",", ".")) / 1000 : Number(s.replace(",", ".")));
-  const khoang = nq.match(/(?:tu\s*)?(\d+[.,]?\d*)\s*(?:-|den|toi)\s*(\d+[.,]?\d*)\s*(ty|ti|trieu|tr)\b/);
-  if (khoang) return { min: soTy(khoang[1], khoang[3]), max: soTy(khoang[2], khoang[3]) };
-  const duoi = nq.match(/(?:duoi|nho hon|<)\s*(\d+[.,]?\d*)\s*(ty|ti|trieu|tr)\b/);
-  if (duoi) return { min: null, max: soTy(duoi[1], duoi[2]) };
-  const tren = nq.match(/(?:tren|lon hon|>)\s*(\d+[.,]?\d*)\s*(ty|ti|trieu|tr)\b/);
-  if (tren) return { min: soTy(tren[1], tren[2]), max: null };
-  // MỘT MỨC GIÁ ("800 triệu", "khoảng 5 tỷ", "3,5 tỷ", "10 triệu/tháng") → khoảng ±15% quanh mức đó (01/11/2026: trước đây bỏ qua)
-  const mot = nq.match(/(\d+[.,]?\d*)\s*(ty|ti|trieu|tr)\b/);
-  if (mot) { const g = soTy(mot[1], mot[2]); return { min: Math.round(g * 0.85 * 100000) / 100000, max: Math.round(g * 1.15 * 100000) / 100000 }; }
-  return { min: null, max: null };
+// GIÁ TRONG CÂU → khoảng giá (đơn vị TỶ). Anh 17/12/2026: giá là đặc điểm quan trọng nhất của longtail, phải đọc đúng mọi cách ghi:
+//   "từ 2 - 3 tỷ", "từ 2 tỷ đến 3 tỷ", "500 triệu - 1 tỷ" → khoảng · "dưới 3 tỷ", "3 tỷ đổ lại" → tối đa · "từ 5 tỷ", "trên 5 tỷ",
+//   "5 tỷ trở lên" → tối thiểu · "5 tỷ", "khoảng 5 tỷ" → ±15% · "2 tỷ 5", "2 tỷ 500" → 2,5 tỷ
+const SO_GIA = "(\\d+[.,]?\\d*)", DON_VI_GIA = "(ty|ti|trieu|tr)\\b";
+const GIA_KHOANG = new RegExp(`${SO_GIA}\\s*(?:${DON_VI_GIA})?\\s*(?:-|–|den|toi)\\s*${SO_GIA}\\s*${DON_VI_GIA}`);
+const GIA_TOI_DA = new RegExp(`(?:duoi|nho hon|toi da|khong qua|<)\\s*${SO_GIA}\\s*${DON_VI_GIA}|${SO_GIA}\\s*${DON_VI_GIA}\\s*(?:do lai|tro xuong|tro lai)`);
+const GIA_TOI_THIEU = new RegExp(`(?:tren|tu|lon hon|toi thieu|>)\\s*${SO_GIA}\\s*${DON_VI_GIA}|${SO_GIA}\\s*${DON_VI_GIA}\\s*tro len`);
+const GIA_MOT_MUC = new RegExp(`${SO_GIA}\\s*${DON_VI_GIA}`);
+function bocGia(cau: string): { min: number | null; max: number | null } {
+  // "2 tỷ 5" → "2.5 tỷ"; "3 tỷ 2 phòng ngủ" giữ nguyên
+  const nq = cau.replace(/(\d+)\s*(?:ty|ti)\s*(\d{1,3})(?![\d.,]|\s*(?:-|pn|phong|tang|mat|m\b|m2|ty|ti|trieu|tr|can|wc))/g, "$1.$2 ty");
+  const tron = (x: number) => Math.round(x * 100000) / 100000;
+  const soTy = (s: string, dv: string) => tron(Number(s.replace(",", ".")) / (dv.startsWith("tr") ? 1000 : 1));
+  const khoang = nq.match(GIA_KHOANG);
+  if (khoang) return { min: soTy(khoang[1], khoang[2] ?? khoang[4]), max: soTy(khoang[3], khoang[4]) };
+  const toiDa = nq.match(GIA_TOI_DA);
+  if (toiDa) return { min: null, max: soTy(toiDa[1] ?? toiDa[3], toiDa[2] ?? toiDa[4]) };
+  const toiThieu = nq.match(GIA_TOI_THIEU);
+  if (toiThieu) return { min: soTy(toiThieu[1] ?? toiThieu[3], toiThieu[2] ?? toiThieu[4]), max: null };
+  const mot = nq.match(GIA_MOT_MUC);
+  if (!mot) return { min: null, max: null };
+  const g = soTy(mot[1], mot[2]);
+  return { min: tron(g * 0.85), max: tron(g * 1.15) };
 }
 
 // NHỚ KẾT QUẢ (chủ dự án 17/10/2026: điện thoại gõ mỗi phím 0,4–3 giây): một câu bị phân tích 5–6 lần mỗi phím
@@ -773,7 +785,8 @@ export function parseQuery(raw: string): ParsedQuery {
 // vào như tên dự án) và chữ nối; còn lại là các TỪ ngoài các trường ("sân vườn", "nở hậu", "Nguyễn Văn Linh") → trả về
 // đúng chữ khách gõ, các cụm cách nhau dấu phẩy, để giữ nguyên trong gợi ý và dò trong nội dung tin. Hiểu hết → "".
 const CUM_CHUNG_HIEU = ["cho thue", "can mua", "can ban", "can thue", "can tim", "mua ban", "mua", "ban", "thue",
-  "nha dat", "bat dong san", "bds", "nha", "du an", "thanh pho", "thi xa", "thi tran", "gia re", "sang nhuong"];
+  "nha dat", "bat dong san", "bds", "nha", "du an", "thanh pho", "thi xa", "thi tran", "gia re", "sang nhuong",
+  "theo thang", "dai han", "moi nhat", "noi bat", "bang gia", "cap nhat", "tin tuc", "diem tin", "thi truong", "thuong luong"]; // chữ khách gõ kèm, không phải điều kiện lọc (longtail Admin, 17/12/2026)
 const TU_NOI = new Set(["tai", "o", "co", "va", "cua", "voi", "tim", "khu", "vuc", "hoac", "hay", "la", "cac", "mot", "nao", "gan",
   "thuoc", "quanh", "khong", "gia", "phuong", "xa", "quan", "huyen", "tinh", "tp", "muon", "dang"]);
 const boCapNoi = (s: string) => normalizeVi(s).replace(/^(phuong|xa|thi tran|dac khu|quan|huyen|thanh pho|thi xa|tp)\s+/, "").trim();
@@ -841,6 +854,8 @@ export function docMucDich(raw: string, laTenDuAn?: (nq: string) => boolean): "b
 
 /** DIỆN TÍCH trong câu → trường Diện tích (01/11/2026: "100m2" từng là chữ lạ): "dưới 80m2" · "trên/từ 100 m2" · "100m2" (khoảng ±15%) */
 export function docDienTich(raw: string): { areaMin: number | null; areaMax: number | null; cum: string } {
+  const kh = normalizeVi(raw).match(/(\d+(?:[.,]\d+)?)\s*(?:m2)?\s*(?:-|–|den|toi)\s*(\d+(?:[.,]\d+)?)\s*(?:m2|m vuong|met vuong)\b/); // "từ 60 - 80m2"
+  if (kh) return { areaMin: Number(kh[1].replace(",", ".")), areaMax: Number(kh[2].replace(",", ".")), cum: kh[0].trim() };
   const nq = normalizeVi(raw).replace(/[^a-z0-9.,]+/g, " ");
   const m = nq.match(/\b(?:(duoi|tren|tu)\s+)?(\d+(?:[.,]\d+)?)\s*(?:m2|m vuong|met vuong)\b/);
   // NGANG × DÀI ("5x20") → diện tích 100 m², khoảng ±15%
@@ -852,6 +867,11 @@ export function docDienTich(raw: string): { areaMin: number | null; areaMax: num
   if (m[1] === "tren" || m[1] === "tu") return { areaMin: so, areaMax: null, cum: m[0].trim() };
   return { areaMin: Math.round(so * 0.85), areaMax: Math.round(so * 1.15), cum: m[0].trim() };
 }
+
+// Cụm giá / khoảng diện tích đã đọc thành trường (dấu "-" ở bước này là "~" hoặc đã dính: "1 ~ 2 ty", "5tr7tr") — cùng các cách ghi với bocGia
+const CHU_GIA_KHOANG = /(?:\b(?:gia|chi) )?(?:\b(?:chi )?tu )?\b\d+[.,]?\d*(?: ?(?:ty|ti|trieu|tr)(?: ?(?:~|den|toi))? ?| ?(?:~|den|toi) ?| )\d+[.,]?\d* ?(?:ty|ti|trieu|tr)\b/g;
+const CHU_GIA_MOC = /(?:\b(?:gia|chi) )?(?:(?:\b(?:chi )?tu|\btren|\bduoi|\bkhoang|\btam|nho hon|lon hon|toi da|toi thieu|khong qua|<|>) )?\b\d+[.,]?\d* ?(?:ty|ti|trieu|tr|trieuthang)(?: \d{1,3}(?!\S| ?(?:pn|phong|tang|mat|m |m2|can|wc)))?(?: (?:tro len|do lai|tro xuong|tro lai))?(?: (?:mot|1|moi))?(?: thang)?\b/g;
+const CHU_DIEN_TICH_KHOANG = /(?:\b(?:tu|dien tich|dien tich tu) )?\b\d+[.,]?\d* ?(?:m2)? ?(?:~|den|toi) ?\d+[.,]?\d* ?(?:m2|m vuong|met vuong)\b/g;
 
 export function chuChuaHieu(raw: string, cumKhac: string[] = []): string {
   // cụm Lọc thêm đã đọc thành trường (hướng, pháp lý, nội thất, diện tích) không còn là "chữ chưa hiểu"
@@ -872,11 +892,9 @@ export function chuChuaHieu(raw: string, cumKhac: string[] = []): string {
   let s = ` ${tu.join(" ")} `;
   const xoa = (m: string) => m.replace(/\S+/g, "_");
   if (p.priceMaxTy != null || p.priceMinTy != null) {
-    s = s.replace(/(?:tu\s*)?\d+[.,]?\d*\s*(?:-|den|toi)\s*\d+[.,]?\d*\s*(?:ty|ti|trieu|tr)\b/g, xoa)
-      .replace(/(?:duoi|nho hon|tren|lon hon|<|>)\s*\d+[.,]?\d*\s*(?:ty|ti|trieu|tr)\b/g, xoa)
-      .replace(/\b\d+[.,]?\d*\s+\d+[.,]?\d*\s*(?:ty|ti|trieu|tr)\b/g, xoa) // "2-3 tỷ" (dấu gạch đã bỏ)
-      .replace(/(?:khoang |tam )?\d+[.,]?\d*\s*(?:ty|ti|trieu|tr|trieuthang)(?:\s+(?:mot|1|moi))?(?:\s+thang)?\b/g, xoa); // một mức, theo tháng
+    s = s.replace(CHU_GIA_KHOANG, xoa).replace(CHU_GIA_MOC, xoa);
   }
+  s = s.replace(CHU_DIEN_TICH_KHOANG, xoa);
   if (p.beds) s = s.replace(/\b\d+\s*(?:pn|phong ngu)\b/g, xoa);
   for (const c of [...cum].filter(Boolean).sort((a, b) => b.length - a.length)) {
     while (s.includes(` ${c} `)) s = s.replace(` ${c} `, ` ${xoa(c)} `);
@@ -914,10 +932,10 @@ function phanTichCau(raw: string): ParsedQuery {
   // "2 mặt tiền" / "hai mặt tiền" là đặc điểm (căn góc), không phải loại Nhà mặt phố
   const types = timTuDien(nq.replace(/nha dat|bat dong san|bds/g, " ").replace(/\b(\d+|hai|ba) mat tien\b/g, " "), LOAI_HINH, true);
   // CỤM HƯỚNG NHÀ không phải nơi chốn (01/11/2026: "đất nền hướng đông nam" từng bị hiểu thành Phường Nam Nha Trang) — bỏ trước khi dò địa danh
-  const nqNoi = nq.replace(/\bhuong (dong|tay) (nam|bac)\b|\bhuong (dong|tay|nam|bac)\b/g, " ");
+  const nqNoi = nq.replace(/\bhuong (dong|tay) (nam|bac)\b|\bhuong (dong|tay|nam|bac)\b|\btruc dien bien\b/g, " "); // "trực diện biển" từng đọc thành Điện Biên (17/12/2026)
   // TỈNH = TÊN ĐẦY ĐỦ (34 mới + 63 cũ) ĐỨNG SAU CÙNG trong câu — địa chỉ viết phường → quận → tỉnh (anh 07/11/2026: "Xã Nguyễn Huệ, Cao Bằng"
   // từng đọc ra Huế vì chữ "huệ"; "Thụy Lâm, Đông Anh, Hà Nội" ra Lâm Đồng). Không có tên đầy đủ mới dùng tên gọi tắt của tỉnh web (TINH)
-  const tinhGo = tinhTheoTenCuoi(nq); // câu gốc — bước bỏ "hướng …" từng xoá mất "Tân Hương Đồng Tháp"
+  const tinhGo = tinhTheoTenCuoi(nq.replace(/\btruc dien bien\b/g, " ")); // câu gốc — bước bỏ "hướng …" từng xoá mất "Tân Hương Đồng Tháp"
   // "XÃ / PHƯỜNG …" không kèm tỉnh → tỉnh của xã đó; tên tỉnh trong câu CHÍNH LÀ tên xã ("phường quảng trị") → không phải tỉnh (07/11/2026)
   const xa = tinhTheoTenXa(normalizeVi(raw), raw);
   // chỉ khi cây của tỉnh đó KHÔNG đọc ra nơi nào ("xa bach xa tuyen quang" là xã Bạch Xa, Tuyên Quang — không phải "Xã Tuyên Quang")

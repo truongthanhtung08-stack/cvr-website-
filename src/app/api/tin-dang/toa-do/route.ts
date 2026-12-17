@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProjects } from "@/lib/contentDb";
 import { timToaDo } from "@/lib/timToaDo";
-import { chuoiDiaChiBanDo, vanTayDiaChi, KHOA_TOA_DO, type ToaDoLuu } from "@/lib/diaChiBanDo";
+import { chuoiDiaChiBanDo, vanTayDiaChi, BAN_DOC_DIA_CHI, KHOA_TOA_DO, type ToaDoLuu } from "@/lib/diaChiBanDo";
 
 // ============================================================================
 // TRA SẴN TOẠ ĐỘ MỖI TIN / DỰ ÁN cho bản đồ nhiều tin (Mua bán · Cho thuê · Dự án → Bản đồ) — xem src/lib/diaChiBanDo.ts.
@@ -43,7 +43,9 @@ export async function GET(request: Request) {
   ]);
   if (error) return NextResponse.json({ ok: false, loi: error.message }, { status: 500 });
 
-  const cu: ToaDoLuu["ds"] = (luu?.[0]?.data as ToaDoLuu | undefined)?.ds ?? {};
+  const banLuu = luu?.[0]?.data as ToaDoLuu | undefined;
+  const cu: ToaDoLuu["ds"] = banLuu?.ds ?? {};
+  const traLai = (banLuu?.ban ?? 1) < BAN_DOC_DIA_CHI; // đổi cách đọc địa chỉ → tra lại một lần các dòng "khuVuc"
   // Việc cần có toạ độ: tin chưa ghim tay (ghim tay thì bản đồ dùng thẳng điểm ghim) + dự án.
   const viec: [string, string][] = [];
   for (const t of (tin ?? []) as TinDong[]) {
@@ -58,12 +60,13 @@ export async function GET(request: Request) {
   let conLai = 0;
   for (const [ma, q] of viec) {
     const vt = vanTayDiaChi(q);
-    if (cu[ma]?.[3] === vt) {
+    if (cu[ma]?.[3] === vt && !(traLai && cu[ma][2] === "khuVuc")) {
       moi[ma] = cu[ma];
       continue;
     }
     if (Date.now() - batDau > NGAN_SACH_MS) {
       conLai++; // lượt sau tra tiếp
+      if (cu[ma]?.[3] === vt) moi[ma] = cu[ma];
       continue;
     }
     const kq = await timToaDo(q);
@@ -74,11 +77,11 @@ export async function GET(request: Request) {
   }
 
   // Chỉ ghi khi có đổi (tin mới tra được, hoặc tin đã hết hiển thị bị bỏ khỏi danh sách).
-  const doi = traMoi > 0 || Object.keys(cu).some((k) => !(k in moi));
+  const doi = traMoi > 0 || (traLai && !conLai) || Object.keys(cu).some((k) => !(k in moi));
   if (doi) {
     const { error: loiGhi } = await admin
       .from("site_content")
-      .upsert({ key: KHOA_TOA_DO, data: { ds: moi, luc: new Date().toISOString() } satisfies ToaDoLuu });
+      .upsert({ key: KHOA_TOA_DO, data: { ds: moi, luc: new Date().toISOString(), ban: conLai ? banLuu?.ban ?? 1 : BAN_DOC_DIA_CHI } satisfies ToaDoLuu });
     if (loiGhi) return NextResponse.json({ ok: false, loi: loiGhi.message }, { status: 500 });
   }
   return NextResponse.json({ ok: true, tong: viec.length, traMoi, conLai, daGhi: doi, giay: Math.round((Date.now() - batDau) / 1000) });

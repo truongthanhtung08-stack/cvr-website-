@@ -11,6 +11,11 @@ import KhuVucLinks from "@/components/KhuVucLinks";
 import { getListings } from "@/lib/listingsDb";
 import { getArticles } from "@/lib/contentDb";
 import { thangHienTai } from "@/lib/thang";
+import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
+
+// Title = H1 = Title Admin (Từ khoá lõi) khi anh ghi cho URL này; chưa ghi thì chữ mặc định (17/12/2026)
+const tieuDeTrang = () => titleTep("/cho-thue") ?? `Cho thuê nhà đất ${thangHienTai()}`;
 
 // Đếm tin theo tỉnh — cho khối "Cho thuê theo khu vực" ở cuối trang.
 const tinhCua = (location: string) => location.split(",").pop()?.trim() ?? "";
@@ -25,9 +30,10 @@ function demTheoTinh(items: { location: string }[]): [string, number][] {
 
 // Tiêu đề kèm tháng (chủ dự án chốt 15/10/2026) → phải tính lúc dựng trang, không để hằng số.
 export async function generateMetadata(): Promise<Metadata> {
+  await napTuKhoaLoi();
   return {
   alternates: { canonical: "/cho-thue" },
-    title: `Cho thuê nhà đất ${thangHienTai()}`,
+    title: tieuDeTrang(),
   description: "Tin cho thuê căn hộ, nhà nguyên căn, văn phòng, mặt bằng kinh doanh, kho xưởng — hình thật, liên hệ trực tiếp người cho thuê, lọc theo khu vực, loại hình, giá.",
   };
 }
@@ -38,13 +44,13 @@ export default async function ChoThuePage() {
   const tinThue = listings.filter((l) => (l.purpose ?? "ban") === "thue");
   return (
     <>
-      <ListingListJsonLd items={tinThue} heading={`Cho thuê nhà đất ${thangHienTai()}`} path="/cho-thue" />
+      <ListingListJsonLd items={tinThue} heading={tieuDeTrang()} path="/cho-thue" />
       {/* BreadcrumbList cho Google (28/10/2026, On-page nhóm A) — chỉ dữ liệu, không hiện gì; cùng tên cấp với trang /cho-thue/<loại> */}
       <BreadcrumbJsonLd items={[{ name: "Nhà đất cho thuê", href: "/cho-thue" }]} />
       <Header />
       <main className="flex-1 bg-white">
         {/* Trang 1 máy chủ dựng sẵn (lib/ketQuaDau, 21/10/2026) — HTML có tin thật khách nhìn thấy */}
-        <ListingBrowser purpose="thue" heading={`Cho thuê nhà đất ${thangHienTai()}`} nguon="thue" ketQuaDau={ketQuaDau} articles={goiNheBaiViet(articles)} duongTrang="/cho-thue" />
+        <ListingBrowser purpose="thue" heading={tieuDeTrang()} nguon="thue" ketQuaDau={ketQuaDau} articles={goiNheBaiViet(articles)} duongTrang="/cho-thue" />
         {/* Đường bò tới trang khu vực cho thuê — cùng lý do như ở /mua-ban:
             trang /cho-thue/<tỉnh> chưa có liên kết nội bộ nào trỏ tới. */}
         <KhuVucLinks base="/cho-thue" demTheoTinh={demTheoTinh(tinThue)} sat />

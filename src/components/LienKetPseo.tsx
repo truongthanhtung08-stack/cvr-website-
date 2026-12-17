@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { NhomLienKet } from "@/lib/pseo";
+import { tabPhoBien, type NhomLienKet } from "@/lib/pseo";
+import TabTimKiemPhoBien from "@/components/TabTimKiemPhoBien";
 import DanhSachThuGon from "@/components/DanhSachThuGon";
 
 // Khối liên kết nội bộ của hệ pSEO (Template 1 — "Contextual internal linking hub").
@@ -8,7 +9,12 @@ import DanhSachThuGon from "@/components/DanhSachThuGon";
 // KIỂU GOOGLE "MỌI NGƯỜI CŨNG TÌM KIẾM" (chủ dự án 18/10/2026, ảnh Google: "làm như Google cả PC và Mobile"): mỗi từ khoá
 // một ô xám có kính lúp, 2 cột; phần KHÁC câu đang xem in đậm. GIỮ ĐỦ MỌI liên kết của các nhóm — xương sống pSEO.
 // kieuGoogle chỉ bật ở trang kết quả tìm; trang chi tiết tin, tra cứu dự án giữ kiểu nhóm cũ.
-export default function LienKetPseo({ nhom, cau = "", kieuGoogle = false }: { nhom: NhomLienKet[]; cau?: string; kieuGoogle?: boolean }) {
+export default function LienKetPseo({ nhom, cau = "", kieuGoogle = false, path }: { nhom: NhomLienKet[]; cau?: string; kieuGoogle?: boolean; path?: string }) {
+  // Trang danh sách (path): 3 tab Theo từ khoá · Theo địa điểm · Theo loại hình (anh 17/12/2026)
+  if (path) {
+    const tabs = tabPhoBien(path, nhom);
+    return tabs.length ? <TabTimKiemPhoBien tabs={tabs} tieuDe="Mọi người cũng tìm kiếm" /> : null;
+  }
   if (nhom.length === 0) return null;
   if (kieuGoogle) {
     // ĐÚNG Ý NGƯỜI ĐANG TÌM (chủ dự án 18/10/2026: "search nhà ở Đà Nẵng ra Huế và đất là sao"): chỉ giữ tìm kiếm CÙNG loại

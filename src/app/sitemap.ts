@@ -149,6 +149,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       const tinXet = [...listings, ...tinHetHan], duAn = await duAnTheoHoSo();
       for (const [u] of tatCaTuKhoaTrang()) {
+        // Điểm tin thị trường anh tạo ở Admin (gia-lai, khanh-hoa…) — khu vực đủ số đã khai ở trên
+        if (/^\/diem-tin-thi-truong(\/[^/]+)?$/.test(u) && !dynamic.some((x) => x.url === `${SITE}${u}`)) dynamic.push({ url: `${SITE}${u}`, changeFrequency: "monthly", priority: 0.6 });
         const m = /^\/(mua-ban|cho-thue)\/([^/]+)(?:\/(.+))?$/.exec(u);
         if (!m) continue;
         const muc = m[1] === "mua-ban" ? "ban" as const : "thue" as const;

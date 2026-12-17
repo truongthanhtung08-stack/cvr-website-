@@ -11,12 +11,18 @@ import KhuVucLinks from "@/components/KhuVucLinks";
 import { getListings } from "@/lib/listingsDb";
 import { getArticles } from "@/lib/contentDb";
 import { thangHienTai } from "@/lib/thang";
+import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
+
+// Title = H1 = Title Admin (Từ khoá lõi) khi anh ghi cho URL này; chưa ghi thì chữ mặc định (17/12/2026)
+const tieuDeTrang = () => titleTep("/mua-ban") ?? `Mua bán nhà đất ${thangHienTai()}`;
 
 // Tiêu đề kèm tháng (chủ dự án chốt 15/10/2026) → phải tính lúc dựng trang, không để hằng số.
 export async function generateMetadata(): Promise<Metadata> {
+  await napTuKhoaLoi();
   return {
   alternates: { canonical: "/mua-ban" },
-    title: `Mua bán nhà đất ${thangHienTai()}`,
+    title: tieuDeTrang(),
   description: "Tin mua bán nhà đất, căn hộ, đất nền, nhà phố, biệt thự, condotel — hình thật, liên hệ trực tiếp người bán, lọc theo khu vực, loại hình, mức giá.",
   };
 }
@@ -39,14 +45,14 @@ export default async function MuaBanPage() {
   const tinBan = listings.filter((l) => (l.purpose ?? "ban") === "ban");
   return (
     <>
-      <ListingListJsonLd items={tinBan} heading={`Mua bán nhà đất ${thangHienTai()}`} path="/mua-ban" />
+      <ListingListJsonLd items={tinBan} heading={tieuDeTrang()} path="/mua-ban" />
       {/* BreadcrumbList cho Google (14/11/2026, một thực thể) — chỉ dữ liệu, không hiện gì; cùng tên cấp với /mua-ban/<loại>, giống /cho-thue */}
       <BreadcrumbJsonLd items={[{ name: "Nhà đất bán", href: "/mua-ban" }]} />
       <Header />
       <main className="flex-1 bg-white">
         {/* Trang 1 máy chủ dựng sẵn (lib/ketQuaDau, 21/10/2026): HTML có tin thật khách nhìn thấy — thay khung chờ + danh
             sách ẩn chỉ cho Google cũ (KhungChoDanhMuc). */}
-        <ListingBrowser purpose="ban" heading={`Mua bán nhà đất ${thangHienTai()}`} nguon="ban" ketQuaDau={ketQuaDau} articles={goiNheBaiViet(articles)} duongTrang="/mua-ban" />
+        <ListingBrowser purpose="ban" heading={tieuDeTrang()} nguon="ban" ketQuaDau={ketQuaDau} articles={goiNheBaiViet(articles)} duongTrang="/mua-ban" />
         {/* ĐƯỜNG BÒ TỚI TRANG KHU VỰC — khối này trang danh mục con đã dùng từ lâu,
             chỉ trang gốc là chưa có. Đo ngày 18/09/2026: /mua-ban/da-nang và
             /mua-ban/hue bị Google báo "URL is unknown to Google" — chưa từng biết

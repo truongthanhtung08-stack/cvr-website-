@@ -8,6 +8,12 @@ export function isVideoUrl(url: string): boolean {
   return /youtube\.com|youtu\.be|vimeo\.com/i.test(url) || DUOI_VIDEO.test(url);
 }
 
+// LINK KHÔNG PHẢI ẢNH, KHÔNG PHÁT ĐƯỢC (anh 17/12/2026: "ảnh trống cuối phần ảnh"): luồng phát của trang nguồn (videodelivery.net/…/video.m3u8 —
+// Cowork chép từ Nhà Tốt) và link trang web (bài Facebook, trang tin) nằm trong cột ảnh → web vẽ thành ô ảnh trống. Nạp tin, form đăng tin,
+// trang tin cùng bỏ theo một luật này; video thật đi qua YouTube.
+const LINK_LAC = /\.(m3u8|mpd)(\?|#|$)|^https?:\/\/(www\.|m\.|web\.)?(facebook|fb|tiktok|zalo|nhatot|chotot|batdongsan|instagram)\.(com|vn|me|watch)(\.vn)?\//i;
+export const laAnhHayVideo = (url: unknown): url is string => typeof url === "string" && !!url.trim() && (isVideoUrl(url) || !LINK_LAC.test(url.trim()));
+
 // Link YouTube/Vimeo → URL nhúng iframe. Tệp video trực tiếp → null (dùng thẻ <video>).
 // rel=0: hết phim KHÔNG hiện gợi ý video của kênh khác (đối thủ) đè lên tin của mình.
 export function videoEmbedUrl(url: string): string | null {

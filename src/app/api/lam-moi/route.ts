@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
+import { baoGoogleSau } from "@/lib/baoGoogleSitemap";
 import { createClient } from "@/lib/supabase/server";
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
   const danhSach: The[] = the && (THE_HOP_LE as readonly string[]).includes(the) ? [the as The] : [...THE_HOP_LE];
   // "max" = xoá ở mọi tầng cache kể cả CDN, giống route duyệt tin đang dùng.
   for (const t of danhSach) revalidateTag(t, "max");
+  baoGoogleSau(); // bài viết, dự án, tin vừa lưu → Google đọc lại sitemap
 
   return NextResponse.json({ ok: true, da_lam_moi: danhSach });
 }

@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { after } from "next/server";
 
 // ============================================================================
 // BÁO GOOGLE ĐỌC LẠI SITEMAP KHI ANH DUYỆT (anh 10/12/2026: "cấu trúc API vào sitemap để tôi duyệt là Google nó đọc được và cập nhật")
@@ -51,3 +52,7 @@ export async function baoGoogleSitemap(): Promise<KqGoogle> {
     return { ok: false, nhan: `Không gửi được Google: ${e instanceof Error ? e.message : "lỗi"}` };
   }
 }
+
+/** Anh duyệt tin, lưu bài viết / dự án / nội dung ở Admin → báo Google đọc lại sitemap như lúc duyệt từ khoá (anh 17/12/2026). Chạy sau khi đã
+ *  trả lời Admin nên không làm chậm nút bấm; lỗi thì bỏ qua (Google vẫn tự đọc sitemap theo lịch). */
+export const baoGoogleSau = () => after(async () => { await baoGoogleSitemap(); });

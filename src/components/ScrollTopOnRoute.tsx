@@ -1,5 +1,6 @@
 "use client";
 
+import { viTriCanLuu } from "@/lib/khoaCuon";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
@@ -197,7 +198,7 @@ export default function ScrollTopOnRoute() {
       const url = diaChi(); // địa chỉ LÚC cuộn — rAF chạy sau, có thể đã sang trang khác (‹ về trang chủ ghi nhầm chỗ cuộn của trang vừa rời, đo 08/11/2026)
       requestAnimationFrame(() => {
         cho = false;
-        if (!dangKhoaCuon() && diaChi() === url) ghiViTri(url, window.scrollY);
+        if (!dangKhoaCuon() && diaChi() === url) ghiViTri(url, viTriCanLuu(url, window.scrollY));
       });
     };
     window.addEventListener("scroll", luu, { passive: true });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { asset } from "@/lib/asset";
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, laAnhHayVideo } from "@/lib/media";
 import { uploadImageFile, uploadVideoFile } from "@/lib/uploadImage";
 
 // PHÂN BIỆT MÁY — quyết định có hiện dòng "Máy ảnh" hay không.
@@ -227,10 +227,11 @@ export default function ImagePicker({
   valueRef.current = value;
   const soVideo = value.filter(isVideoUrl).length;
   // VIDEO LUÔN ĐỨNG ĐẦU (anh 10/11/2026: "video vẫn ở giữa") — tin cũ lưu video giữa/cuối dải ảnh thì tự xếp lại; ảnh giữ nguyên thứ tự.
+  // Link lạc (không phải ảnh, không phát được — media.ts) còn trong tin cũ thì bỏ, không để ô ảnh trống (17/12/2026).
   useEffect(() => {
-    const vid = value.filter(isVideoUrl);
-    if (!vid.length || value.slice(0, vid.length).every(isVideoUrl)) return;
-    onChange([...vid, ...value.filter((x) => !isVideoUrl(x))]);
+    const sach = value.filter(laAnhHayVideo), vid = sach.filter(isVideoUrl);
+    if (sach.length === value.length && value.slice(0, vid.length).every(isVideoUrl)) return;
+    onChange([...vid, ...sach.filter((x) => !isVideoUrl(x))]);
   }, [value, onChange]);
   const conNhanVideo = maxVideos == null ? Infinity : Math.max(0, maxVideos - soVideo);
 
@@ -310,7 +311,7 @@ export default function ImagePicker({
   }
 
   // Dán link: nhận cả link ảnh và link video (YouTube/Vimeo/mp4) — thêm vào mảng.
-  function addLink() {
+  async function addLink() {
     const url = link.trim();
     if (!url) return;
     if (!isVideoUrl(url) && conNhan <= 0) {
@@ -321,7 +322,16 @@ export default function ImagePicker({
       setError(chuaChonGoi ? "Chọn gói tin để đăng video." : `Mỗi tin chỉ đăng tối đa ${maxVideos} video.`);
       return;
     }
-    onChange(isVideoUrl(url) ? [url, ...value] : [...value, url]);
+    // ảnh phải tải được mới thêm — link hỏng từng thành ô ảnh trống ở cuối
+    const taiDuoc = isVideoUrl(url) || (laAnhHayVideo(url) && await new Promise<boolean>((xong) => {
+      const a = new Image();
+      a.onload = () => xong(a.naturalWidth > 1);
+      a.onerror = () => xong(false);
+      a.src = asset(url);
+    }));
+    if (!taiDuoc) { setError("Link ảnh không hiện được"); return; }
+    setError("");
+    onChange(isVideoUrl(url) ? [url, ...valueRef.current] : [...valueRef.current, url]);
     setLink("");
   }
 

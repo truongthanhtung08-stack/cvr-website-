@@ -21,11 +21,11 @@ const khongDauChu = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").re
 import { mauSoCuaLoaiHinh } from "@/lib/chiSoGia";
 import { featuredListings, getListingById } from "@/lib/data";
 import { asset } from "@/lib/asset";
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, laAnhHayVideo } from "@/lib/media";
 import { anhTheoThuTu as anhTheoThuTuChung } from "@/lib/anhTin";
 import { fieldsSplit, fieldsFor, amenityGroups, tienIchCho, coDienTichXayDung, viTriTuDuongVao, viTriTuAccess, laTinThue, laTinBan, dienTichSanThat, chuanLoaiCon, O_LOAI_CON, type Field } from "@/lib/listingSpec";
 import { lapCha, normalizeVi } from "@/lib/filters";
-import { tenLoaiHinhDayDu, loaiConDaTrongTen } from "@/lib/categories";
+import { loaiTheoCay, tenLoaiHinhDayDu, loaiConDaTrongTen } from "@/lib/categories";
 import { chuanHoaSdt, maNguoiTuSdt, tachNhieuSdt } from "@/lib/phone";
 import { tachTenDuong } from "@/lib/tenDuong";
 import { chuoiDiaChiBanDo } from "@/lib/diaChiBanDo";
@@ -319,7 +319,7 @@ function rowToListing(r: Row): Listing {
     diaGioi: { ward: r.ward ?? "", district: r.district ?? "", province: r.province ?? "" },
     // Tên loại cũ trước khi đổi (30/10/2026 "Đất nông nghiệp" → "Đất khác"): tin cũ đọc theo tên mới để trang cha "Đất" và trang con
     // gom đủ (anh 09/11/2026: "lấy loại hình cha là Đất sẽ có hết loại con"). Loại con giữ ở loaiCon để bộ lọc "đất nông nghiệp" vẫn khớp.
-    type: TEN_LOAI_CU[r.type ?? ""] ?? r.type,
+    type: loaiTheoCay(r.type, laTinThue(r.purpose) ? "thue" : "ban"),
     // Ảnh đại diện = ẢNH đầu tiên (bỏ qua video nếu đứng trước)
     image: anhTheoThuTu(r)[0] ? asset(anhTheoThuTu(r)[0]) : "",
     // Số ẢNH thật (không tính video) → badge "📷 n" đúng thay vì cứng "1"
@@ -427,7 +427,9 @@ async function rest(query: string): Promise<Row[] | null> {
       next: { tags: ["listings"], revalidate: false }, /* 07/11/2026 CHUẨN (anh chốt): KHÔNG làm mới theo giờ — chỉ làm mới khi dữ liệu đổi thật (revalidateTag ở lưu Admin, duyệt, sửa, đẩy, hết hạn, công bố giá, tin hẹn giờ). Làm mới theo giờ = dựng lại trang y hệt, tốn ISR Writes + Fast Origin Transfer. */
     });
     if (!res.ok) return null; // bảng chưa tạo (404) / lỗi khác → fallback
-    return (await res.json()) as Row[];
+    const rows = (await res.json()) as Row[];
+    for (const r of rows) if (Array.isArray(r.images)) r.images = r.images.filter(laAnhHayVideo); // bỏ link lạc trong cột ảnh (media.ts)
+    return rows;
   } catch {
     return null;
   }
@@ -440,8 +442,8 @@ const isSeedRow = (r: Row) => /^\d+$/.test(r.id);
 // CÒN HẠN HIỂN THỊ (luật chốt 01/10/2026: hết hạn là NGỪNG hiển thị, không hạ về tin
 // thường). Cron /api/tin-dang/het-han mỗi giờ mới đổi status → 'expired'; lớp lọc này
 // bảo đảm từ đúng giây hết hạn tin đã rời mọi danh sách, không chờ cron.
-// tier_expires_at null = tin không có hạn (admin nâng tay) → vẫn hiện.
-const conHan = (r: Row) => !r.tier_expires_at || new Date(r.tier_expires_at).getTime() > Date.now();
+// tier_expires_at null = tin không có hạn (admin nâng tay) → vẫn hiện, tới khi quá 3 tháng (quaBaThang, anh 17/12/2026).
+const conHan = (r: Moc) => (r.tier_expires_at ? new Date(r.tier_expires_at).getTime() > Date.now() : !quaBaThang(r));
 // ĐÃ TỚI NGÀY HIỂN THỊ — tin hẹn ngày đăng (chuẩn Batdongsan) duyệt xong có published_at ở
 // tương lai: "Chờ hiển thị", chưa lên danh sách cho tới đúng giờ đó.
 const daToiNgay = (r: Row) => !r.published_at || new Date(r.published_at).getTime() <= Date.now();
@@ -494,7 +496,7 @@ export async function getListingsHetHan(): Promise<Listing[]> {
   return ds
     .filter((r) => !isSeedRow(r) && !conHan(r) && !laTinTim(r.purpose))
     // 1 tháng đầu sau hạn hiện như tin thường (quaMotThang, anh 26/11/2026)
-    .map((r) => { const l = rowToListing(r); return { ...l, hetHan: quaMotThang(l.hetHanLuc ?? r.tier_expires_at) }; });
+    .map((r) => { const l = rowToListing(r); return { ...l, hetHan: quaMotThang(l.hetHanLuc ?? r.tier_expires_at) || quaBaThang(r) }; });
 }
 
 // SỐ TIN THEO TỈNH cho ô "Bất động sản theo khu vực" trang chủ (anh 26/11/2026: "tất cả số lượng tin của 1 khu vực, còn + hết hạn,
@@ -791,13 +793,13 @@ function mockToDetail(m: Listing): ListingFull {
 // hạn, ẩn số điện thoại và báo Google bỏ tin khỏi kết quả — link cũ vẫn mở được.
 export async function tinDaHetHan(id: string): Promise<boolean> {
   if (isSeedId(id)) return false;
-  const rows = (await rest(`select=status,tier_expires_at&id=eq.${encodeURIComponent(id)}&limit=1`)) as unknown as
-    { status?: string; tier_expires_at?: string | null }[] | null;
+  const rows = (await rest(`select=status,tier_expires_at,created_at,published_at,bumped_at&id=eq.${encodeURIComponent(id)}&limit=1`)) as unknown as
+    (Moc & { status?: string })[] | null;
   const r = rows?.[0];
   if (!r) return false;
   // Qua giờ hết hạn là hết hạn ngay — không chờ cron đổi status.
-  const het = r.status === "expired" || (r.status === "approved" && !!r.tier_expires_at && new Date(r.tier_expires_at).getTime() <= Date.now());
-  return het && quaMotThang(r.tier_expires_at); // 1 tháng đầu sau hạn: trang tin như tin thường (anh 26/11/2026)
+  const het = r.status === "expired" || (r.status === "approved" && !conHan(r));
+  return het && (quaMotThang(r.tier_expires_at) || quaBaThang(r)); // 1 tháng đầu sau hạn: trang tin như tin thường (anh 26/11/2026)
 }
 
 // HIỂN THỊ NHƯ TIN THƯỜNG THÊM 1 THÁNG SAU HẠN GÓI / CHƯƠNG TRÌNH (anh 26/11/2026: "sau 1 tháng + thời hạn gói (chương trình) thì mới
@@ -806,6 +808,12 @@ export async function tinDaHetHan(id: string): Promise<boolean> {
 const MOT_THANG_MS = 30 * 24 * 3600 * 1000;
 export function quaMotThang(han?: string | null): boolean {
   return !han || Date.now() - Date.parse(han) > MOT_THANG_MS;
+}
+// TIN QUÁ 3 THÁNG → TIN HẾT HẠN (anh 17/12/2026), tính từ ngày đăng / lần đẩy gần nhất; trang tin, danh sách, Google giữ đúng cách của tin
+// hết hạn. Tin còn trong hạn gói Admin thì giữ tới hết hạn gói (khách đã trả tiền).
+type Moc = Pick<Row, "tier_expires_at" | "created_at" | "published_at" | "bumped_at">;
+function quaBaThang(r: Moc): boolean {
+  return Date.now() - Math.max(Date.parse(r.bumped_at ?? "") || 0, Date.parse(r.published_at ?? r.created_at) || 0) > 3 * MOT_THANG_MS;
 }
 
 export async function getListingDetail(id: string): Promise<ListingFull | null> {

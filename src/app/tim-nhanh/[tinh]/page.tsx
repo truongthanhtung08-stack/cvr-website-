@@ -7,6 +7,8 @@ import { BreadcrumbJsonLd } from "@/components/Breadcrumb";
 import { getTinXetTrang } from "@/lib/listingsDb";
 import { khuVucTrongDiem, slugKhuVuc, timKhuVuc } from "@/lib/khuVuc";
 import { trangIndex, tieuDe, type Muc, type TrangPseo } from "@/lib/pseo";
+import DanhSachThuGon from "@/components/DanhSachThuGon";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
 import { tieuDeGoogle } from "@/lib/thang";
 import { viTriTrang } from "@/lib/cauTrucTrang";
 
@@ -69,13 +71,14 @@ export default async function TimNhanhTinh({ params }: { params: Promise<{ tinh:
           {nhom.map(([loai, ds]) => (
             <div key={loai}>
               <h3 className="text-[15px] font-semibold text-cvr-ink">{loai}</h3>
-              <ul className="mt-2 space-y-1.5">
+              {/* Dài quá 8 trang thì thu gọn, bấm "Xem thêm" mới mở hết; liên kết vẫn đủ trong HTML cho Google (anh 17/12/2026) */}
+              <DanhSachThuGon the="ul" anBangCss soHien={8} className="mt-2 space-y-1.5">
                 {ds.map((p) => (
                   <li key={p.path}>
-                    <Link href={p.path} className="text-[15px] text-cvr-body hover:text-cvr-ink hover:underline">{tieuDe(p.dk)}</Link>
+                    <Link href={p.path} className="text-[15px] text-cvr-body hover:text-cvr-ink hover:underline">{titleTep(p.path) ?? tieuDe(p.dk)}</Link>
                   </li>
                 ))}
-              </ul>
+              </DanhSachThuGon>
             </div>
           ))}
         </div>

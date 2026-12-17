@@ -16,7 +16,7 @@
 // rentTypeGroups) để trang danh mục lọc được bằng bộ lọc sẵn có.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { typeGroupsFor, tenLoaiHinh } from "./filters";
+import { normalizeVi, typeGroupsFor, tenLoaiHinh } from "./filters";
 
 export type Category = {
   slug: string;
@@ -343,6 +343,25 @@ export function tenLoaiHinhMenu(type: string, muc: "ban" | "thue"): string {
 
 export function findCategory(list: Category[], slug: string): Category | undefined {
   return list.find((c) => c.slug === slug);
+}
+
+// LOẠI HÌNH CỦA TIN → ĐÚNG MỘT MỤC TRONG CÂY (anh 17/12/2026: "cấu trúc loại hình cha – con cho chuẩn", khớp Admin đăng tin + Admin từ khoá).
+// Tin cũ / tệp nạp ghi tên không còn trong cây ("Kho, nhà xưởng, đất", "Căn hộ chung cư", "Đất nền / Đất", "Biệt thự / Villa"…) trước đây không
+// vào trang loại hình nào (đo 17/12: 8 tin mất). Nay đọc về mục cùng nghĩa của đúng mục đích; chữ lạ → "Bất động sản khác". Không đổi dữ liệu.
+const VE_MUC: [RegExp, RegExp][] = [
+  [/condotel/, /^condotel/], [/can ho dich vu|chung cu mini/, /^can ho dich vu/], [/can ho/, /^can ho$/], [/chung cu/, /^chung cu/],
+  [/shophouse|nha pho thuong mai/, /shophouse|nha pho thuong mai/], [/biet thu bien/, /villa|biet thu/], [/biet thu|lien ke|villa/, /lien ke/],
+  [/mat pho|mat tien/, /^nha mat pho/], [/phong tro|nha tro/, /phong tro/], [/van phong/, /^van phong/], [/mat bang|cua hang|ki ?ot/, /^mat bang/],
+  [/homestay|farmstay/, /homestay/], [/nghi duong|resort/, /nghi duong|homestay/], [/kho|xuong/, /xuong/], [/dat cong nghiep/, /^dat cong nghiep|xuong/],
+  [/dat nen/, /^dat nen/], [/^dat/, /^dat khac/], [/^nha( rieng| o| pho| cap| vuon| nguyen can)?/, /^nha rieng/],
+];
+export function loaiTheoCay(type: string, muc: "ban" | "thue"): string {
+  const muc1 = typeGroupsFor(muc).flatMap((g) => g.items);
+  if (!type || muc1.includes(type)) return type;
+  const t = normalizeVi(type);
+  if (/^(khach san|nha nghi|nha hang|toa nha)/.test(t)) return "Bất động sản khác";
+  const dich = VE_MUC.find(([tu]) => tu.test(t))?.[1];
+  return (dich && muc1.find((x) => dich.test(normalizeVi(x)))) || "Bất động sản khác";
 }
 
 // CỔNG INDEX CHO TRANG DANH MỤC GỐC (chủ dự án 20/10/2026: "cái gì không đủ tiêu chí thì không index") — cùng ngưỡng

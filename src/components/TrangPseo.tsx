@@ -88,6 +88,9 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   const soLieu = soLieuTrang(items, dk.muc, !giuSoCu(path));
   // Trang 1 máy chủ dựng sẵn (lib/ketQuaDau, 21/10/2026): HTML có tin thật khách nhìn thấy — thay khung chờ + danh sách ẩn cũ
   const ketQuaDau = await ketQuaTrangDau(dk.muc, { initialFilters: boLoc });
+  // ItemList khai cho Google cùng THỨ TỰ tin khách thấy (anh 17/12/2026: "Admin, web, bộ lọc, Google đọc phải cùng một kết quả")
+  const viTri = new Map(ketQuaDau.trang.map((l, i) => [l.id, i]));
+  const itemsTheoTrang = [...items].sort((a, b) => (viTri.get(a.id) ?? 1e6) - (viTri.get(b.id) ?? 1e6));
   // Trang ít tin (< 8 — dưới một dải thẻ): thêm "Bất động sản tương tự" dưới danh sách (anh 18/11/2026). Trang đang top / đóng băng giữ nguyên.
   // Trang đặc điểm: bộ lọc đã xếp sẵn tin liên quan trong danh sách → không thêm khối riêng (khỏi lặp tin).
   // HTML nhẹ như trang tin: 8 thẻ bỏ mô tả, "Xem thêm" tự nạp theo mã.
@@ -97,7 +100,7 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   const tuongTuNhe = tuongTu.slice(0, 8).map(({ desc: _d, searchText: _s, ...the }) => the);
   return (
     <>
-      <ListingListJsonLd items={items} heading={heading} path={path} />
+      <ListingListJsonLd items={itemsTheoTrang} heading={heading} path={path} />
       <Header />
       <main className="flex-1 bg-white">
         {/* Đường dẫn phân cấp: CHỈ cho Google (JSON-LD) — không hiện trên màn hình (chủ dự án 17/10/2026: dòng này nằm
@@ -131,7 +134,7 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
         {/* KHỐI DƯỚI TRANG MỘT LOGIC (anh 04/12/2026): phổ biến = câu của chính trang (tệp từ khoá) · liên quan = trang khác, chữ liên kết =
             ĐÚNG Title của trang đích (1 Title = 1 URL), không lặp trang đã có ở phổ biến / trang đang xem */}
         <TuKhoaPhoBien loi={loiNhom(path) || heading} ds={phoBien} />
-        <LienKetPseo nhom={lienKetCho(dk, [...listings, ...hetHan]).map((g) => ({ ...g, links: g.links.filter((l) => l.href !== path && !daPhoBien.has(l.href)).map((l) => ({ ...l, nhan: titleTep(l.href) ?? l.nhan })) })).filter((g) => g.links.length)} cau={tieuDe(dk)} kieuGoogle />
+        <LienKetPseo nhom={lienKetCho(dk, [...listings, ...hetHan]).map((g) => ({ ...g, links: g.links.filter((l) => l.href !== path && !daPhoBien.has(l.href)) })).filter((g) => g.links.length)} path={path} />
       </main>
       <Footer />
     </>

@@ -148,6 +148,24 @@ export async function traDiaChi(lat: number, lng: number): Promise<DiaChiTra | n
   }
 }
 
+// ĐỊA CHỈ KHÁCH GHI KIỂU NÓI (anh 17/12/2026: "bản đồ trỏ chính xác theo địa chỉ"): "Kiệt đường Mai Xuân Thưởng", "Hẻm 28 đường Bùi Dự",
+// "K218/16 Đống Đa", "Góc 2 mặt tiền đường Cù Chính Lan", "25-26 đường …", "1132A đường 21/8", "… nối dài" → tên con đường có trên bản đồ.
+export function tenDuongTrongCau(manh: string): string {
+  let s = manh.trim().replace(/\s+nối dài$/i, "");
+  const sau = s.match(/(?:^|\s)(?:đường|phố)\s+(.+)$/i); // có chữ "đường": tên nằm ngay sau
+  const soDau = s.match(/^(?:số\s*)?(\d+[a-z]?)(?:\s*-\s*\d+[a-z]?)?\s+(?=đường|phố)/i)?.[1] ?? "";
+  if (sau) s = sau[1];
+  else s = s.replace(/^(?:\d+[a-z]?\s+)?(?:kiệt|hẻm|ngõ|ngách|[kh](?=\d))\s*(?:lớn|nhỏ|ô tô|xe hơi)?\s*\d*[a-z]?(?:\/\d+[a-z]?)*\s+/i, "");
+  s = s.replace(/^(\d{1,2})\/(\d{1,2})$/, "$1 Tháng $2").replace(/^(quốc lộ|ql)\s*1a$/i, "Quốc lộ 1").trim();
+  return soDau && !/^\d/.test(s) ? `${soDau} ${s}` : s;
+}
+// Tên khu dân cư, thôn, công trình: "KĐT biển An Viên" → "Khu đô thị biển An Viên" → "An Viên"; "sau chùa Đức Sơn" → "chùa Đức Sơn"
+function tenKhuTrongCau(manh: string): string[] {
+  const s = manh.trim().replace(/^(?:ở\s+)?(?:phía\s+)?(?:sau|trước|gần|cạnh|sát|đối diện|ngay)\s+/i, "").replace(/^(?:kđt|kdt)\s+/i, "Khu đô thị ").replace(/^(?:kdc|kđc)\s+/i, "Khu dân cư ").replace(/\s*\((?:cũ|mới)\)$/i, "");
+  const tran = s.replace(/^(?:khu đô thị(?:\s+mới)?|khu dân cư|khu vực|khu|thôn|xóm|ấp|tổ dân phố|xã|phường)\s+(?:biển\s+)?/i, "");
+  return [...new Set([s, tran])].filter((x) => x.length >= 3 && !/^\d+$/.test(x));
+}
+
 export async function timToaDo(diaChi: string): Promise<ToaDoTim | null> {
   const chuoi = diaChi.trim();
   if (!chuoi) return null;
@@ -210,6 +228,12 @@ export async function timToaDo(diaChi: string): Promise<ToaDoTim | null> {
     }
   }
   const trongTinh = (x: KqTim) => !!tinh && khongDau(x.display_name ?? "").includes(loi(tinh));
+  // Cách hỏi nguyên văn không ra → đọc tên đường trong câu nói (kiệt, hẻm, góc, K218/16…)
+  for (const m of ten) {
+    const d = tenDuongTrongCau(m);
+    const kq = d && d !== hoiDuong && d !== m ? await timDuong(d, diaGioi, tinh) : null;
+    if (kq) { daTra.set(chuoi, kq); return kq; }
+  }
   // Tên toà nhà / dự án phải TRÙNG tên bản đồ ghi (tên dài từ 3 chữ thì chứa là đủ) — "Ngô Quyền" không được khớp sang
   // "Trường THCS Ngô Quyền".
   const dungTen = (tenCho: string) => (x: KqTim) => {
@@ -220,6 +244,9 @@ export async function timToaDo(diaChi: string): Promise<ToaDoTim | null> {
   const thu: [string, MucDoChinhXac, (x: KqTim) => boolean][] = [
     ...ten.filter((x) => !LA_DUONG.test(x.replace(SO_DAU, ""))).map((x): [string, MucDoChinhXac, (x: KqTim) => boolean] =>
       [`${x}, ${tinh}`, "duong", dungTen(x)]),
+    // khu đô thị, thôn, công trình ghi kiểu nói — phải trùng tên VÀ đúng phường / xã khách chọn (tên thôn trùng nhiều nơi)
+    ...(diaGioi[0] ? ten.flatMap(tenKhuTrongCau).map((x): [string, MucDoChinhXac, (x: KqTim) => boolean] =>
+      [`${x}, ${diaGioi[0]}, ${tinh}`, "duong", (k) => dungTen(x)(k) && khongDau(k.display_name ?? "").includes(loi(diaGioi[0]))]) : []),
     ...diaGioi.map((x): [string, MucDoChinhXac, (x: KqTim) => boolean] => [`${x}, ${tinh}`, "khuVuc", () => true]),
   ];
   for (const [q, mucDo, dung] of thu) {

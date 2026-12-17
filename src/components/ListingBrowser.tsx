@@ -507,8 +507,9 @@ export default function ListingBrowser({
           {trangChu || nested
             // danh sách tổng: tiêu đề theo trường Mua bán · Cho thuê đang chọn (anh 08/11/2026)
             ? <h2 className="text-xl font-semibold tracking-tight text-cvr-ink sm:text-2xl">{nguon === "tat-ca" && mucDichTong === "ban" ? "Nhà đất bán" : nguon === "tat-ca" && mucDichTong === "thue" ? "Nhà đất cho thuê" : heading}</h2>
+            // h2 ẩn: thẻ tin là h3 — đủ bậc H1 → H2 → H3 cho Google đọc cấu trúc trang (17/12/2026)
             // Một cỡ chuẩn cho tiêu đề danh sách (23/10/2026): điện thoại 20px vừa một dòng ("Mua bán nhà đất tháng 10/2026"), máy tính 24px — như tiêu đề khối trang chủ
-            : <h1 className="text-xl font-semibold tracking-tight text-cvr-ink sm:text-2xl">{heading}</h1>}
+            : <><h1 className="text-xl font-semibold tracking-tight text-cvr-ink sm:text-2xl">{heading}</h1><h2 className="sr-only">Danh sách {heading}</h2></>}
           {/* KHÔNG in số lượng tin ra đây — web đang ít tin, nói ra là tự phơi
               điểm yếu với khách (chủ dự án chốt 11/9/2026). Câu này chỉ còn nói
               phạm vi hoạt động. Ẩn trên mobile cho gọn như trước. */}

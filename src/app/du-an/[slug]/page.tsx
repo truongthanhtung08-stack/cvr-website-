@@ -1,3 +1,4 @@
+import { tinThuocDuAn } from "@/lib/duAnTen";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
@@ -25,6 +26,7 @@ import { getProject, getProjects, getArticles } from "@/lib/contentDb";
 import { dongTraCuu } from "@/lib/traCuuDuAn";
 import DuAnKhacCot, { type DuAnGon } from "@/components/DuAnKhacCot";
 import { getListings } from "@/lib/listingsDb";
+import TuKhoaCuaTrang from "@/components/TuKhoaCuaTrang";
 import { duAnThuocNhom, findCategory, projectCategories, type Category } from "@/lib/categories";
 import { normalizeVi, cungDuAn, sortListings } from "@/lib/filters";
 import { xepThongSo } from "@/lib/thongSoDuAn";
@@ -45,7 +47,7 @@ import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
 // bán / cho thuê. Không ghi gì vào cơ sở dữ liệu (không tốn thêm truy vấn, dùng chung bản đệm getListings). Cowork bổ sung
 // hồ sơ (chủ đầu tư, quy mô, tổng quan…) cùng đợt tin → dự án có hồ sơ thật → trang đầy đủ, mở cho Google.
 function duAnTuTin(listings: Listing[], slug: string): { ten: string; viTri: string; tin: Listing[] } | null {
-  const tin = listings.filter((x) => cungDuAn(x.projectSlug, slug));
+  const tin = listings.filter((x) => tinThuocDuAn(x, { slug }));
   if (tin.length === 0) return null;
   const ten = tin.find((x) => x.projectName)?.projectName ?? slug;
   return { ten, viTri: tin[0].location, tin };
@@ -156,6 +158,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <div className="mx-auto max-w-7xl px-4 pb-footer sm:px-6 lg:px-8">
             <h1 className="mb-1 mt-3 text-2xl font-semibold tracking-tight text-cvr-ink sm:text-3xl">{cat.h1}</h1>
             <p className="mb-4 text-sm text-cvr-muted">{cat.desc}</p>
+            <h2 className="sr-only">Danh sách {cat.label}</h2>
             <HomeExpandProvider>
               <ProjectsBrowser projects={items} articles={articles} tieuDePhu traCuu={traCuu} />
             </HomeExpandProvider>
@@ -198,9 +201,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <p className="mb-4 text-sm text-cvr-muted">
               {moTaKhuVuc("duan", kv.name, trongTinh.length)}
             </p>
+            <h2 className="sr-only">Danh sách dự án {kv.name}</h2>
             <ProjectsBrowser projects={items} articles={articles} tieuDePhu traCuu={traCuu} />
           </div>
           <HomeCollapsible>
+            <TuKhoaCuaTrang path={`/du-an/${kv.slug}`} />
             <KhuVucLinks base="/du-an" demTheoTinh={demTheoTinh} tinhDangXem={kv.name} />
           </HomeCollapsible>
           </HomeExpandProvider>
@@ -310,8 +315,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   // Dự án không có tin nào → để TRỐNG, tuyệt đối KHÔNG độn tin của dự án khác vào.
   // Cùng với tin KHÁCH TỰ GHI ĐÚNG TÊN dự án này (chưa có mã vì lúc đăng dự án chưa có trang) —
   // tạo trang dự án xong là tin tự về đây (chủ dự án 15/10/2026).
-  const projectListings = listings.filter((x) => x.projectSlug === p.slug || cungDuAn(x.projectSlug, p.slug)
-    || (!x.projectSlug && !!x.projectName && normalizeVi(x.projectName) === normalizeVi(p.name)));
+  // Người đăng không chọn ô Dự án mà tiêu đề / địa chỉ ghi tên dự án, cùng tỉnh → tin vẫn về dự án (tinThuocDuAn, 17/12/2026)
+  const projectListings = listings.filter((x) => tinThuocDuAn(x, { slug: p.slug, ten: p.name })
+    && (!!x.projectSlug || normalizeVi(x.location.split(",").pop() ?? "") === normalizeVi(province)));
   // THỨ TỰ MỘT CHUẨN CẢ WEB (chốt 23/10/2026): cấp tin trước, cùng cấp theo mốc gần nhất (đăng / đẩy) — getListings đã xếp theo mốc,
   // sortListings "moi" xếp cấp giữ nguyên mốc. Dải trượt lấy 8 tin đầu, "Xem thêm" giữ đúng thứ tự này từ tin số 1 (chủ dự án 31/10/2026)
   const relBan = sortListings(projectListings.filter((x) => (x.purpose ?? "ban") === "ban"), "moi");

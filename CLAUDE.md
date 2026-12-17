@@ -74,6 +74,19 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
    **BĐS công nghiệp = đất, kho bãi, nhà xưởng** (`/kho-nha-xuong`). Anh ghi loại hình con dưới nhóm cha ("nhà riêng", "biệt thự") → web phải hiểu và ghép thành câu.
    8 khu vực dùng CHUNG một cấu trúc; đặc điểm riêng từng khu vực và trang mới do ANH TỰ TẠO — Claude chỉ lo cấu trúc + cách xếp kết quả.
 8. **CHỈ ANH index** (anh nhắc lại 17/12: "tôi là người duy nhất index"). Không chặn anh ở Admin. **CHỈ PUSH khi anh cho phép.** Chuẩn bị đủ môi trường trước khi làm. Không hiểu thì HỎI.
+9. **Tin ↔ dự án (mọi dự án, kể cả dự án tạo sau):** người đăng không chọn dự án → web tự nhận theo tên dự án trong tiêu đề / địa chỉ, cùng tỉnh — MỘT luật `duAnTen.ts tinThuocDuAn` (trang Google, bộ lọc, trang dự án, trang tin). Dự án chưa có tin → tin phường / xã của dự án.
+10. **Phường gõ chung = cả cụm:** "Nha Trang" = Nha Trang + Bắc / Nam / Tây Nha Trang; áp cho mọi phường / xã 8 nơi (`locations.ts cumPhuong`); gõ "Bắc Nha Trang" thì chỉ Bắc Nha Trang.
+11. **Cây loại hình:** tên loại cũ trong tin quy về cây hiện tại (`categories.ts loaiTheoCay`); không rõ → "Bất động sản khác", trang tin hiện đúng chữ khách tự ghi.
+12. **Title = H1 = chữ anh ghi; T(mm/yyyy) chỉ hiện khi Title của anh có, tự đổi tháng.** Trang Dự án, Tin tức, Giá nhà đất, Điểm tin cũng đọc Title + câu từ khoá của Admin (`TuKhoaCuaTrang`). Trang không nhắc giá: ngày cập nhật mới nhất → cấp VIP.
+13. **Điều hướng toàn web:** chọn bất kỳ trường lọc nào → đầu trang; nút ‹ → đúng chỗ đang đứng, khối "Xem thêm" đã mở vẫn mở (`khoaCuon.ts`, `useNhoMo.ts`). Bản đồ theo địa chỉ khách gõ + dự án.
+14. **Tin cần lọc (Cowork `RA\VIEC.md` 0T):** khung chuẩn = trang anh tạo trên Admin theo phường / xã + dự án hot; mỗi nơi trong 8 nơi tập trung khu nhiều BĐS, nhiều dự án; Đà Nẵng số 1 = đất nền dự án (Hòa Xuân trước) + căn hộ dự án + căn hộ cho thuê.
+15. **Đặc điểm trong Longtail = cách người dùng gõ:** tập tin nền = loại hình tổng × địa điểm; đặc điểm CHỈ đảo vị trí (tin ghi đúng đặc điểm → tin khu liên quan → còn lại),
+    trong mỗi nhóm xếp ngày đăng → cấp VIP. Thêm cách gõ mới: `filters.ts DAC_DIEM`. Giá "4,444 tỷ" = 4,444 tỷ (`priceToTy`).
+16. **Tin quá 3 tháng (không còn kỳ gói) = tin hết hạn**, vẫn hiện cho Google (`listingsDb.ts quaBaThang`).
+17. **Cuối trang: "Mọi người cũng tìm kiếm" 3 tab Theo từ khoá · Theo địa điểm · Theo loại hình** (`pseo.ts tabPhoBien`), danh sách dài thu gọn "Xem thêm", chữ vẫn đủ trong HTML; cả /tim-nhanh.
+18. **Ô ảnh trống khi đăng tin:** gốc = link .m3u8 / trang web nằm trong cột ảnh → `media.ts laAnhHayVideo` lọc lúc nạp, lúc sửa, lúc hiện.
+19. **Anh Duyệt (từ khoá · tin · bài · dự án) → web tự báo Google đọc lại sitemap** (`baoGoogleSitemap.ts baoGoogleSau`). Không phải xin index.
+**Trạng thái 17/12 tối:** mục 9–19 anh cho push 17/12 tối (một lần push).
 
 ## ⭐ LỘ TRÌNH SỬA TỪ KHOÁ → WEB → GOOGLE (anh chốt 05/12/2026: "tạo, sửa, thêm bớt URL, Trang, Từ khoá, Title — nạp lên web để Google cập nhật nhanh nhất")
 1. Admin → Từ khoá lõi: nạp tệp hoặc sửa tay (Title · URL · Seed · Longtail · thêm / xoá trang · nhóm mới) → mọi sửa vào BẢN NHÁP.

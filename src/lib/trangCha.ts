@@ -1,3 +1,4 @@
+import { tinThuocDuAn } from "@/lib/duAnTen";
 import { provincesNew } from "@/lib/provincesNew";
 import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
@@ -64,7 +65,7 @@ export async function noiCuaDuAn(dk: DieuKien, tin: Listing[]): Promise<Partial<
   };
   const hoSo = (await getProjects().catch(() => [])).filter((p) => p.slug === slug || cungDuAn(p.name, ten));
   const ward = hoSo.map((p) => phuong(p.diaChiMoi)).find(Boolean)
-    ?? dem(tin.filter((l) => cungDuAn(l.projectSlug || l.projectName, slug)))
+    ?? dem(tin.filter((l) => tinThuocDuAn(l, dk.duAn!)))
     ?? dem(tin.filter((l) => doanTheoSlug(l.title, slug)));
   return ward ? { noiDuAn: { duAn: ten, province: tinh, ward } } : {};
 }

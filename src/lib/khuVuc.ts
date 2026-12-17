@@ -1,6 +1,5 @@
 import { provinceNamesNew, provinceNames } from "@/lib/locations";
 import { normalizeVi } from "@/lib/filters";
-import { thangHienTai } from "@/lib/thang";
 import { loiCuaTrang, titleTep } from "@/lib/tuKhoaLoiStore";
 
 // ============================================================================
@@ -54,9 +53,9 @@ export function tieuDeKhuVuc(muc: "ban" | "thue" | "duan", ten: string): string 
   const tf = titleTep(`/${muc === "duan" ? "du-an" : muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
   if (tf) return tf;
   const loi = muc === "duan" ? undefined : loiCuaTrang(`/${muc === "thue" ? "cho-thue" : "mua-ban"}/${slugKhuVuc(ten)}`);
-  if (muc === "thue") return `${loi ?? "Cho thuê nhà đất"} ${ten} ${thangHienTai()}`;
+  if (muc === "thue") return `${loi ?? "Cho thuê nhà đất"} ${ten}`; // T mm/yyyy chỉ hiện khi Title Admin có ghi (anh 17/12/2026)
   if (muc === "duan") return `Dự án bất động sản tại ${ten}`;
-  return `${loi ?? "Bán nhà đất"} ${ten} ${thangHienTai()}`;
+  return `${loi ?? "Bán nhà đất"} ${ten}`;
 }
 
 export function moTaKhuVuc(muc: "ban" | "thue" | "duan", ten: string, soTin: number): string {

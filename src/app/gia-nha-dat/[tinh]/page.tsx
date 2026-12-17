@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import TuKhoaCuaTrang from "@/components/TuKhoaCuaTrang";
 import { VUNG_BAO_CAO } from "@/lib/baoCaoThiTruong";
 import { soVungDiemTin } from "@/components/TrangDiemTin";
 import Header from "@/components/Header";
@@ -65,6 +66,7 @@ export default async function GiaNhaDatTinh({ params }: { params: Promise<{ tinh
           {/* MỘT THỰC THỂ (14/11/2026): trang giá của tỉnh nối tới Điểm tin thị trường khu vực chứa tỉnh (chỉ khu vực đủ số) */}
           {diemTin && (<><span className="mx-2 text-cvr-faint">·</span><Link href={`/diem-tin-thi-truong/${diemTin.id}`} className="text-[15px] font-medium text-cvr-ink underline underline-offset-4">Điểm tin thị trường {diemTin.ten}</Link></>)}
         </div>
+        <TuKhoaCuaTrang path={`/gia-nha-dat/${kv.slug}`} />
       </main>
       <Footer />
     </>

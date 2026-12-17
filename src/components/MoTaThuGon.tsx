@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useNhoMo } from "@/lib/useNhoMo";
 import { diemCat, veDauKhoi } from "@/lib/thuGon";
 
 // MÔ TẢ TIN DÀI → THU GỌN + "Xem thêm" (như Batdongsan, chủ dự án 09/10/2026).
@@ -20,7 +21,7 @@ const GIAN_DONG = 1.625;
 export default function MoTaThuGon({ children, dong = 10, nenMo = "from-cvr-surface" }: { children: React.ReactNode; dong?: number; nenMo?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [dai, setDai] = useState(false);
-  const [mo, setMo] = useState(false);
+  const [mo, setMo] = useNhoMo(ref);
   // KHÔNG CẮT NGANG ẢNH (chủ dự án 30/10/2026 — tổng quan dự án có ảnh xen giữa chữ): đường cắt rơi vào giữa ảnh / video / bảng
   // thì cắt ngay TRÊN nó — khung thu gọn kết thúc ở dòng chữ, ảnh nằm trọn trong phần "Xem thêm". px; undefined = cắt theo số dòng.
   const [catTai, setCatTai] = useState<number | undefined>(undefined);
@@ -101,7 +102,7 @@ export default function MoTaThuGon({ children, dong = 10, nenMo = "from-cvr-surf
       {dai && (
         // MỘT KIỂU NÚT "Xem thêm / Thu gọn" CẢ WEB, căn giữa dưới nội dung (chủ dự án 30/10/2026: chữ xanh lệch trái là mất hợp lý)
         <div className="mt-4 flex justify-center">
-          <button type="button" onClick={(e) => { if (mo) veDauKhoi(e.currentTarget); setMo((v) => !v); }} className="nut-mo-rong">
+          <button type="button" onClick={(e) => { if (mo) veDauKhoi(e.currentTarget); setMo(!mo); }} className="nut-mo-rong">
             {mo ? "Thu gọn" : "Xem thêm"}
             <svg className={`h-4 w-4 transition-transform ${mo ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
           </button>

@@ -1,9 +1,10 @@
+import { tinThuocDuAn } from "@/lib/duAnTen";
 import type { Listing } from "@/lib/data";
 import { sortListings, applyFilters, hasActiveFilters, emptyFilters, normalizeVi, matchType, dacDiemOptions, typeGroupsFor, coDacDiem as coDacDiemTin, cachBienGan, type Filters, type SortKey } from "@/lib/filters";
 import { smartFilter, smartSearch, parseQuery, coKhopTieuChi, chuChuaHieu } from "@/lib/smartSearch";
 import { nhanDoiHienThi } from "@/lib/nhanDoiHienThi";
 import { locTuCau } from "@/lib/locTuCau";
-import { choCuCua } from "@/lib/locations";
+import { choCuCua, cumPhuong } from "@/lib/locations";
 import { tierRank } from "@/lib/packages";
 import { tinGiaRe } from "@/lib/giaRe";
 
@@ -183,7 +184,12 @@ export function locDanhSach(
   // Nguồn theo đúng MỤC ĐÍCH + NHÂN ĐÔI HIỂN THỊ của CVR Diamond (nhanDoiHienThi.ts)
   const base = nhanDoiHienThi(theoMuc ? items.filter((l) => (l.purpose ?? "ban") === purpose) : items);
   // NỚI LỎNG THÔNG MINH: tin khớp đủ lên đầu (Tầng 1), thiếu tiêu chí phụ xuống Tầng 2/3
-  const hits = smartFilter(base, { ...filters, keyword: "" });
+  // ĐẶC ĐIỂM KHÔNG LOẠI TIN, CHỈ ĐẢO VỊ TRÍ (anh 17/12/2026: "cách tốt nhất là lấy loại hình tổng theo từng địa điểm, đảo lại vị trí theo đặc
+  // điểm", "sắp xếp theo ngày đăng, cấp VIP"): bộ tin = mục đích + loại hình + địa điểm (+ giá, diện tích… khách nói); tin có đặc điểm đứng trước
+  const boNen: Filters = { ...filters, keyword: "", dacDiem: undefined };
+  const ddTim = (filters.dacDiem ?? []).filter((d) => d !== "giá rẻ");
+  const soDacDiem = (l: Listing) => ddTim.filter((d) => coDacDiemTin(l, d)).length;
+  const hits = smartFilter(base, boNen);
   const coTuKhoa = filters.keyword.trim().length > 0;
   const search = smartSearch(hits.map((h) => h.item), filters.keyword);
 
@@ -191,7 +197,7 @@ export function locDanhSach(
   const gocHetHan = theoMuc ? hetHan.filter((l) => (l.purpose ?? "ban") === purpose) : hetHan;
   let ketQuaHetHan: Listing[] = [];
   if (gocHetHan.length) {
-    const khop = smartFilter(gocHetHan, { ...filters, keyword: "" }).filter((h) => h.tier === 1).map((h) => h.item);
+    const khop = smartFilter(gocHetHan, boNen).filter((h) => h.tier === 1).map((h) => h.item);
     // TIN LÀ TIN (anh 07/11/2026): tin hết hạn khớp đủ các TRƯỜNG (mục đích · loại hình · nơi…) là kết quả như tin còn hạn — không đòi
     // thêm chữ trong tin khớp từng chữ câu gõ ("nhà đất phan thiết" từng bỏ hết 21 tin Phan Thiết vì tiêu đề không có chữ "nhà đất").
     // Chỉ khi câu không đọc ra trường nào mới lọc theo chữ.
@@ -212,7 +218,7 @@ export function locDanhSach(
   // THỨ TỰ ƯU TIÊN (chủ dự án 17/10/2026): đúng LOẠI NHÀ là nền → đúng PHƯỜNG/QUẬN → đúng GIÁ → đúng TỈNH
   // → tỉnh khác. VD đất Hòa Xuân > đất Đà Nẵng dưới 3 tỷ > đất Đà Nẵng khác > đất tỉnh khác > nhà Hòa Xuân.
   // TRANG DỰ ÁN chưa có tin (anh 17/12/2026: "không có tin thì lấy tin của phường xã thuộc dự án đó"): phường / xã của dự án tính như nơi khách chọn
-  const sauChon = [...filters.locations.filter((x) => x.district || x.ward), ...(filters.noiDuAn && filters.noiDuAn.duAn === filters.project ? [{ province: filters.noiDuAn.province, ward: filters.noiDuAn.ward }] : [])];
+  const sauChon = [...filters.locations.filter((x) => x.district || x.ward), ...(filters.noiDuAn && filters.noiDuAn.duAn === filters.project ? cumPhuong(filters.noiDuAn.province, filters.noiDuAn.ward).map((ward) => ({ province: filters.noiDuAn!.province, ward })) : [])];
   const coGia = filters.priceMin != null || filters.priceMax != null;
   // Tin có ĐẶC ĐIỂM khách gõ (biển, sông…) — từ khoá còn lại sau khi đã tách câu thành bộ lọc
   const coDacDiem = new Set(coTuKhoa ? search.hits.filter((h) => h.tier <= 2).map((h) => h.item.id) : []); // khớp chặt, không tính khớp lỏng 1 chữ
@@ -268,7 +274,8 @@ export function locDanhSach(
     // → phường → quận cũ chứa phường → các bậc con (giá, diện tích, Lọc thêm, nội dung)
     // TRANG ANH TẠO Ở ADMIN — THẾ NÀO LÀ LIÊN QUAN (anh 17/12/2026): cùng mục đích → CÙNG TỈNH → đúng loại hình → loại cùng cha → cùng phường / xã
     // (trang dự án: phường / xã của dự án đứng TRƯỚC loại hình) → cùng quận cũ → cùng giá, đặc điểm → NGÀY CẬP NHẬT mới nhất. Cùng tỉnh hết tin mới lấy tỉnh khác cùng loại.
-    if (filters.nhomTrang) return (dungTinh ? 65536 : 0) + (dungLoaiCon(l) ? 32768 : 0) + (dungLoai(l) ? 16384 : 0) + (dungSau ? (filters.noiDuAn ? 57344 : 8192) : 0) + (dungQuan ? 4096 : 0) + diemDacDiem(l) + diemCon(l);
+    // Trang dự án: tin khác loại hình nhưng CÙNG DỰ ÁN đứng trước (tin ↔ dự án, anh 17/12/2026), rồi mới tới phường / xã của dự án
+    if (filters.nhomTrang) return (filters.project && dungTinh && tinThuocDuAn(l, { ten: filters.project }) ? 131072 : 0) + (dungTinh ? 65536 : 0) + (dungLoaiCon(l) ? 32768 : 0) + (dungLoai(l) ? 16384 : 0) + (dungSau ? (filters.noiDuAn ? 57344 : 8192) : 0) + (dungQuan ? 4096 : 0) + diemDacDiem(l) + diemCon(l);
     return (dungLoaiCon(l) ? 65536 : 0) + (dungLoai(l) ? 32768 : 0) + (dungTinh ? 16384 : 0) + (dungSau ? 8192 : 0) + (dungQuan ? 4096 : 0) + diemCon(l);
   };
   // GIÁ GẦN NHẤT TRƯỚC (anh 07/11/2026: "giá 3 tỷ" mà tin 6,8 tỷ đứng trên tin 3,2 tỷ): cùng mức khớp, tin có giá gần mức khách nói đứng trước
@@ -285,7 +292,7 @@ export function locDanhSach(
   };
   // GỢI Ý TƯƠNG TỰ THEO NỘI DUNG, KHÔNG THEO GẦN / XA (anh 07/11/2026: "gợi ý là tương tự = nội dung, ý định khách cần tìm"): sau các trường,
   // tin có NỘI DUNG khớp chữ khách gõ (tên nơi, dự án, mô tả — "hòa xuân" → tin dự án Nam Hòa Xuân) đứng trước; cùng mức giữ thứ tự cấp tin
-  const chuKhach = [...sauChon.flatMap((x) => [x.ward, x.district]), ...chuChuaHieu(filters.keyword).split(",")]
+  const chuKhach = [...sauChon.flatMap((x) => [x.ward, "district" in x ? x.district : undefined]), ...chuChuaHieu(filters.keyword).split(",")]
     .filter((x): x is string => !!x)
     .map((x) => ` ${normalizeVi(x.replace(/^(Phường|Xã|Thị trấn|Đặc khu|Quận|Huyện|Thị xã|Thành phố)\s+/i, "")).replace(/[^a-z0-9]+/g, " ").trim()} `)
     .filter((x) => x.trim().length >= 3);
@@ -326,7 +333,7 @@ export function locDanhSach(
   // đã hết hạn): cùng loại hình, cùng tỉnh, có đặc điểm + gần nơi khách nói trước — đứng SAU mọi tin còn hạn, nhãn "Tin hết hạn".
   const daCoHetHan = new Set(ketQuaHetHan.map((l) => l.id));
   const ungHetHan = gocHetHan.length
-    ? smartFilter(gocHetHan, { ...filters, keyword: "" }).filter((h) => h.tier > 1 && coKhopTieuChi(h, filters) && dungLoai(h.item) && dungTinhChon(h.item) && !daCoHetHan.has(h.item.id)).map((h) => h.item)
+    ? smartFilter(gocHetHan, boNen).filter((h) => h.tier > 1 && coKhopTieuChi(h, filters) && dungLoai(h.item) && dungTinhChon(h.item) && !daCoHetHan.has(h.item.id)).map((h) => h.item)
     : [];
   if (coTuKhoa && ungHetHan.length) for (const h of smartSearch(ungHetHan, filters.keyword).hits) if (h.tier <= 2) coDacDiem.add(h.item.id);
   // Xếp CUỐI, theo CẤP rồi NGÀY ĐĂNG mới trước (chủ dự án 21/10/2026) — không xếp theo độ gần như tin còn hạn
@@ -484,8 +491,9 @@ export function locDanhSach(
   // ở trung tâm (vị trí, 4) → thuộc phân khúc giá rẻ (giá, 2) → có đặc điểm hoặc chữ nội dung khách gõ (1). Tin khớp nhiều ý đứng trước, cùng điểm
   // giữ thứ tự cũ (cấp tin, mới đăng…). Gợi ý ngoài trường lọc vẫn đứng sau.
   // cùng thứ bậc: vị trí (ở trung tâm) → giá (phân khúc rẻ) → đặc điểm, chữ nội dung
-  const diemY = (l: Listing) => (timTrungTam && mucTrungTam(l) > 0 ? 8 : 0) + (laRe?.(l) ? 4 : 0) + (dungDuAn(l) ? 2 : 0) + (coDacDiem.has(l.id) ? 1 : 0);
-  if (timTrungTam || coTuKhoa || laRe || nqCau.trim()) {
+  // đặc điểm khách gõ / chọn đứng trên cùng: tin có nhiều đặc điểm hơn đứng trước
+  const diemY = (l: Listing) => 16 * soDacDiem(l) + (timTrungTam && mucTrungTam(l) > 0 ? 8 : 0) + (laRe?.(l) ? 4 : 0) + (dungDuAn(l) ? 2 : 0) + (coDacDiem.has(l.id) ? 1 : 0);
+  if (timTrungTam || coTuKhoa || laRe || ddTim.length || nqCau.trim()) {
     const dau = ketQua.map((l, i) => ({ l, i })).filter((x) => dungLoc.has(x.l.id));
     const xep = [...dau].sort((a, b) => diemY(b.l) - diemY(a.l) || a.i - b.i);
     const viTri = dau.map((x) => x.i);
@@ -516,7 +524,6 @@ export function locDanhSach(
   // quả chuẩn xác"): trang thuộc NHÓM CHUNG (vd nhóm biển: gần biển, ven biển, trực diện biển, view biển — cùng trường "view biển") xếp
   //   ① tiêu đề ghi ĐÚNG đặc điểm của trang → ② mô tả ghi đúng đặc điểm đó → ③ tiêu đề nói đặc điểm cùng nhóm → ④ (nhóm biển) tin ở
   //   PHƯỜNG/XÃ VEN BIỂN — theo dữ liệu tin: phường có từ 2 tin trở lên tiêu đề nói biển. Cùng bậc giữ thứ tự cũ.
-  const ddTim = (filters.dacDiem ?? []).filter((d) => d !== "giá rẻ");
   if (ddTim.length && xepMacDinh && !timRe && !coTuKhoa && !timTrungTam) {
     const bien = ddTim.some((d) => /biển/.test(d));
     const cum = (s: string) => ` ${normalizeVi(s).replace(/[^a-z0-9]+/g, " ").trim()} `;
@@ -546,17 +553,19 @@ export function locDanhSach(
     const hh = new Set(ketQuaHetHan.map((l) => l.id));
     xepNhomKhop((ds) => {
       const cao = Math.max(0, ...ds.map(bac));
-      const dau = (l: Listing) => cao > 0 && bac(l) === cao && !hh.has(l.id) && Date.now() - ngayTin(l) <= 7 * 864e5;
-      const nhat = ds.filter(dau).sort(moiTruoc(hh)), khop = ds.filter((l) => !dau(l) && bac(l) > 0).sort(moiTruoc(hh));
+      const dau = (l: Listing) => cao > 1 && bac(l) === cao && !hh.has(l.id) && Date.now() - ngayTin(l) <= 7 * 864e5;
+      const nhat = ds.filter(dau).sort(moiTruoc(hh)), khop = ds.filter((l) => !dau(l) && bac(l) > 1).sort(moiTruoc(hh));
       // KHÔNG TIN NÀO ĐỨNG ĐẦU QUÁ 7 NGÀY (anh 17/12/2026): chưa có tin mới trong 7 ngày → mỗi tuần tin khớp kế tiếp (còn hạn) lên thay chỗ đầu
       const con = khop.filter((l) => !hh.has(l.id)).slice(0, 10);
       if (!nhat.length && con.length > 1) { const len = con[Math.floor(Date.now() / (7 * 864e5)) % con.length]; khop.splice(khop.indexOf(len), 1); khop.unshift(len); }
-      return [...nhat, ...khop, ...ds.filter((l) => bac(l) === 0).sort(moiTruoc(hh))];
+      // tin ghi đúng đặc điểm → tin ở khu liên quan (phường ven biển…) → tin còn lại cùng loại hình, địa điểm (17/12/2026)
+      return [...nhat, ...khop, ...ds.filter((l) => !dau(l) && bac(l) === 1).sort(moiTruoc(hh)), ...ds.filter((l) => bac(l) === 0).sort(moiTruoc(hh))];
     });
   }
 
   // TRANG ANH TẠO KHÔNG NÓI TỚI GIÁ / ĐẶC ĐIỂM (anh 17/12/2026): đúng địa điểm + loại hình, ngày cập nhật mới nhất trước, cùng ngày VIP trước
-  if (filters.nhomTrang && xepMacDinh && !coTuKhoa && !timRe && !ddTim.length) { const hh = new Set(ketQuaHetHan.map((l) => l.id)); xepNhomKhop((ds) => [...ds].sort(moiTruoc(hh))); }
+  // Khách tự chọn / gõ loại hình, địa điểm ra cùng bộ tin, cùng thứ tự với trang
+  if ((filters.nhomTrang || filters.types.length || filters.locations.length) && xepMacDinh && !coTuKhoa && !timRe && !timTrungTam && !timTro && !ddTim.length) { const hh = new Set(ketQuaHetHan.map((l) => l.id)); xepNhomKhop((ds) => [...ds].sort(moiTruoc(hh))); }
   // Ý RIÊNG TRONG TITLE CỦA TRANG (anh 17/12/2026): tin ghi đúng ý đó đứng trước, cùng nhóm giữ nguyên thứ tự (thời gian / giá / đặc điểm)
   if (filters.nhomTrang?.uu.length && xepMacDinh && !coTuKhoa) {
     const uu = filters.nhomTrang.uu, hh = new Set(ketQuaHetHan.map((l) => l.id));
@@ -568,7 +577,7 @@ export function locDanhSach(
   // theo khu vực" ghi Đà Nẵng (45) = mọi tin bán của tỉnh, trong khi trang chỉ có 3 tin condotel.
   const m = new Map<string, number>();
   // Tính CẢ tin hết hạn (anh 26/11/2026: "phải hiện đủ tất cả số lượng tin, còn + hết hạn")
-  for (const { item: l } of smartFilter([...base, ...gocHetHan], { ...filters, keyword: "", locations: [] }).filter((h) => h.tier === 1)) {
+  for (const { item: l } of smartFilter([...base, ...gocHetHan], { ...boNen, locations: [] }).filter((h) => h.tier === 1)) {
     if (l.banSao) continue; // bản kèm không phải tin riêng — không đếm
     const p = l.location.split(",").pop()?.trim() ?? "";
     if (p) m.set(p, (m.get(p) ?? 0) + 1);

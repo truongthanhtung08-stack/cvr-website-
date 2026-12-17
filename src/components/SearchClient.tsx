@@ -1,5 +1,6 @@
 "use client";
 
+import { veDauTrang } from "@/lib/khoaCuon";
 import { useDiaDanh } from "@/lib/useDiaDanh";
 import { cauDaHieu } from "@/lib/locTuCau";
 import { xongTim } from "@/components/VachTim";
@@ -53,7 +54,7 @@ export default function SearchClient({
   const [page, setPage] = useState(1);
   const moiTrang = TIN_MOI_TRANG; // 20 tin/trang, hiện 10 trước + "Xem thêm" (anh 03/12/2026)
   // Đổi bộ lọc / sắp xếp → luôn quay về trang 1
-  const changeFilters = (f: Filters) => { setFilters(f); setPage(1); };
+  const changeFilters = (f: Filters) => { veDauTrang(); setFilters(f); setPage(1); };
   // Bấm sang trang khác → hiện NGAY từ tin đầu tiên của trang đó
   const goPage = (p: number) => { setPage(p); window.scrollTo({ top: 0 }); };
 

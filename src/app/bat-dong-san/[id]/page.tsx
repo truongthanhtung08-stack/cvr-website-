@@ -37,6 +37,7 @@ import { khuVucList } from "@/lib/khuVuc";
 import LienKetPseo from "@/components/LienKetPseo";
 import { getProject, getProjects } from "@/lib/contentDb";
 import { normalizeVi, cungDuAn, nhomCuaLoaiHinh } from "@/lib/filters";
+import { tinThuocDuAn } from "@/lib/duAnTen";
 import { tierFromBadge, getTier } from "@/lib/packages";
 import { chuanHoaSdt } from "@/lib/phone";
 import ThuGonTrang from "@/components/ThuGonTrang";
@@ -279,10 +280,16 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
   const duAn = (d.projectSlug ? await getProject(d.projectSlug) : null)
     ?? (d.projectSlug || d.projectName
       ? (await getProjects()).find((p) => cungDuAn(p.slug, d.projectSlug) || cungDuAn(p.name, d.projectName) || cungDuAn(p.name, d.projectSlug)) ?? null
-      : null);
+      // người đăng không chọn ô Dự án → nhận theo tên dự án trong tiêu đề / địa chỉ, cùng tỉnh (tinThuocDuAn, 17/12/2026)
+      : (await getProjects()).find((p) => tinhCuaTin(l) === (p.location.split(",").pop()?.trim() ?? "") && tinThuocDuAn(l, { slug: p.slug, ten: p.name })) ?? null);
   // Có hồ sơ dự án thì dùng TÊN TRONG HỒ SƠ (một tên chuẩn cho mọi tin — tin khách ghi lệch "Đá Nẵng Golden Bay" vẫn hiện đúng tên)
   const tenDuAn = duAn?.name || d.projectName || "";
   const slugDuAnTin = duAn?.slug ?? d.projectSlug ?? "";
+  // BẢN ĐỒ + CHỈ ĐƯỜNG khớp địa chỉ khách gõ và dự án (anh 17/12/2026): ghim của tin → địa chỉ khách gõ → ghim của dự án → phường, tỉnh
+  const diaChiGo = normalizeVi(d.addressDetail ?? "").trim(), tenDaGo = normalizeVi(tenDuAn).trim();
+  const coDiaChi = !!diaChiGo && diaChiGo !== tenDaGo && !tenDaGo.includes(diaChiGo) && !/^(khu|kdt|du an|chung cu|can ho|toa|block|lo) /.test(diaChiGo); // khách chỉ ghi tên dự án / khu thì lấy ghim của dự án
+  const ghimDuAn = !l.mapPin && !coDiaChi && parseLatLng(duAn?.mapPin) ? duAn!.mapPin! : "";
+  const viTriBanDo = l.mapPin ?? (ghimDuAn || d.mapQuery), zoomBanDo = ghimDuAn ? 16 : d.mapZoom;
   // CỔNG SĐT: full số CHỈ hiện khi khách đăng nhập (bấm → RPC reveal_contact ghi lead).
   // Server chỉ phát chuỗi CHE — số 10 chữ số, CHỈ che 3 số cuối (chủ dự án chốt 01/10/2026):
   // "0905 374 •••". Số đủ không nằm trong HTML, mỗi lượt xem số vẫn ghi thành lead cho người bán.
@@ -293,7 +300,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
   const priceVnd = parseVnd(l.price);
   const areaNum = parseFloat(l.area.replace(",", "."));
   // TOẠ ĐỘ để khai `geo` (ưu tiên điểm admin ghim; không có thì thử chuỗi bản đồ).
-  const geo = parseLatLng(l.mapPin ?? d.mapQuery);
+  const geo = parseLatLng(viTriBanDo);
   const tinhTP = provinceOf(l.location);
   const jsonLd = {
     "@context": "https://schema.org",
@@ -401,6 +408,8 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     const cat = (muc === "thue" ? rentCategories : saleCategories).find((c) => c.types.includes(l.type));
     const phuong = phuongCuaTin(l);
     const thanhPho = phuong ? THANH_PHO.find((t) => normalizeVi(t.tinh) === normalizeVi(tinh.name) && t.phuong.some((p) => normalizeVi(p) === normalizeVi(phuong))) : undefined;
+    // Tin thuộc dự án đã có hồ sơ → cấp cha là trang dự án của đúng loại hình + tỉnh (tin ↔ dự án, anh 17/12/2026)
+    if (cat && duAn) return duongDanPhanCap({ muc, tinh, cat, duAn: { slug: duAn.slug, ten: duAn.name } });
     return duongDanPhanCap({ muc, tinh, ...(cat ? { cat } : {}), ...(thanhPho ? { thanhPho } : phuong ? { phuong } : {}) });
   })();
 
@@ -466,7 +475,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           {/* Điện thoại: Gallery đã chốt. Máy tính: khung slide kiểu Batdongsan nằm trong cột trái (KhungAnhPC, 18/10/2026) */}
           <div className="-mx-4 mb-5 sm:hidden">
             {d.images.length || d.videos.length ? (
-              <Gallery images={d.images} videos={d.videos} alt={tieuDe1Dong} listingId={l.id} banDo={{ diaChi: [d.addressDetail, l.location].filter(Boolean).join(", "), q: l.mapPin ?? d.mapQuery }} />
+              <Gallery images={d.images} videos={d.videos} alt={tieuDe1Dong} listingId={l.id} banDo={{ diaChi: [d.addressDetail, l.location].filter(Boolean).join(", "), q: viTriBanDo }} />
             ) : (
               // Tin chưa có ảnh: khung xám + biểu tượng, không ảnh mẫu (31/10/2026)
               <div className="relative aspect-[4/3] bg-cvr-surface">
@@ -482,7 +491,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
               {/* !animate-none: hiệu ứng trượt của cột giữ transform → video "Xem full" / bộ xem lớn (fixed) bị nhốt trong cột */}
               <div className="hidden !animate-none sm:block">
                 {d.images.length || d.videos.length ? (
-                  <KhungAnhPC images={d.images} videos={d.videos} alt={tieuDe1Dong} banDo={{ diaChi: [d.addressDetail, l.location].filter(Boolean).join(", "), q: l.mapPin ?? d.mapQuery }} />
+                  <KhungAnhPC images={d.images} videos={d.videos} alt={tieuDe1Dong} banDo={{ diaChi: [d.addressDetail, l.location].filter(Boolean).join(", "), q: viTriBanDo }} />
                 ) : (
                   <div className="relative aspect-[16/9] bg-cvr-surface">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -775,7 +784,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
                   tự tìm theo địa chỉ tin. */}
               <Section id="vi-tri" title="Vị trí trên bản đồ">
                 {/* Địa chỉ dưới bản đồ ghi ĐỦ như đầu trang: số nhà, tên đường + phường, tỉnh (trước chỉ phường, tỉnh — 22/10/2026) */}
-                <ProjectNearby mapQuery={d.mapQuery} address={[d.addressDetail, l.location].filter(Boolean).join(", ")} places={[]} zoom={d.mapZoom} />
+                <ProjectNearby mapQuery={viTriBanDo} address={[d.addressDetail, l.location].filter(Boolean).join(", ")} places={[]} zoom={zoomBanDo} />
               </Section>
 
               {/* ĐÁNH GIÁ TIN — ai đọc tin cũng đánh giá được, không cần xem số người đăng;

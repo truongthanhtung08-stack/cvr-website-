@@ -5,13 +5,20 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getArticles } from "@/lib/contentDb";
+import { napTuKhoaLoi } from "@/lib/tuKhoaLoiDb";
+import { titleTep } from "@/lib/tuKhoaLoiStore";
+import TuKhoaCuaTrang from "@/components/TuKhoaCuaTrang";
 import ArticleBrowser from "@/components/ArticleBrowser";
 import { anhNho } from "@/lib/asset";
 
-export const metadata: Metadata = {
+const tieuDeTrang = () => titleTep("/tin-tuc") ?? "Tin tức bất động sản"; // Title = H1 = Title Admin (17/12/2026)
+export const generateMetadata = async (): Promise<Metadata> => {
+  await napTuKhoaLoi();
+  return {
   alternates: { canonical: "/tin-tuc" },
-  title: "Tin tức bất động sản",
+  title: tieuDeTrang(),
   description: "Phân tích thị trường, cẩm nang pháp lý và kinh nghiệm đầu tư bất động sản.",
+  };
 };
 
 export default async function TinTucPage() {
@@ -26,7 +33,7 @@ export default async function TinTucPage() {
       <Header />
       <main className="flex-1 bg-white">
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-footer sm:px-8 lg:px-10">
-          <h1 className="text-center text-2xl font-semibold tracking-tight text-cvr-ink sm:text-4xl">Tin tức bất động sản</h1>
+          <h1 className="text-center text-2xl font-semibold tracking-tight text-cvr-ink sm:text-4xl">{tieuDeTrang()}</h1>
           <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-cvr-muted sm:text-[15px]">Phân tích thị trường, cẩm nang &amp; kinh nghiệm mua bán, cho thuê nhà đất.</p>
 
           {/* Chưa có bài viết nào (admin chưa đăng) → trạng thái trống, không crash */}
@@ -71,6 +78,7 @@ export default async function TinTucPage() {
           </div>
           )}
         </div>
+        <TuKhoaCuaTrang path="/tin-tuc" />
       </main>
       <Footer />
     </>
