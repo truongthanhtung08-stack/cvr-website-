@@ -975,10 +975,8 @@ export function titleCongThuc(dk: DieuKien): string {
   else if (dk.phuong) phan = phan.replace(`${dk.phuong}, ${dk.tinh.name}`, `${dk.phuong.replace(/^(Phường|Xã|Đặc khu)\s+/i, "")} ${dk.tinh.name}`);
   else if (dk.thanhPho && !phan.includes(dk.tinh.name)) phan = phan.replace(dk.thanhPho.name, `${dk.thanhPho.name} ${dk.tinh.name}`);
   const goc = hoa(`${dk.muc === "ban" ? "Mua Bán" : "Cho Thuê"} ${phan}`);
-  const coLoc = !!(dk.giaRe || dk.dacDiem || dk.giaDuoi || dk.phapLy || dk.phongNgu || dk.huong || dk.duong || dk.kiet);
   const thang = thangHienTai().replace(/^tháng (\d{1,2})\/(\d{4})$/, "T$1/$2");
-  const coRe = goc.length < 45 && !coLoc ? `${goc} Giá Rẻ` : goc;
-  if (`${coRe} ${thang}`.length <= 52) return `${coRe} ${thang}`;
+  // "Giá Rẻ" CHỈ hiện khi trang có câu giá rẻ (anh 17/12/2026) — không tự thêm vào Title trang khác nữa
   if (`${goc} ${thang}`.length <= 52) return `${goc} ${thang}`;
   return goc;
 }
@@ -993,9 +991,12 @@ export function titleGoogle(dk: DieuKien): string {
 
 // CÂU TỪ KHOÁ DƯỚI H1 (anh 27/11/2026: "index cho Google thế nào khi trang không có từ khoá"): mỗi trang nhóm loại cha mang câu ghép từ
 // chính longtail khách gõ của nhóm (src/data/nhom-tu-khoa.json — đặc điểm + phường/nơi), viết thành câu, không liệt kê thô.
+/** Trang giá rẻ = URL /gia-re, /gia-tot hoặc Title Google anh ghi có "giá rẻ" / "giá tốt" (anh 17/12/2026: "lấy chuẩn từ Title Google") */
+export const coGiaRe = (path: string) => /\/gia-(re|tot)$/.test(path) || /giá (rẻ|tốt)/i.test(titleTep(path) ?? "");
 const CAU_NHOM = new Map((nhomTuKhoa as { url: string; cau?: string }[]).filter((x) => x.cau).map((x) => [x.url, x.cau!]));
 export function cauTuKhoa(path: string): string | undefined {
-  const c = CAU_NHOM.get(path);
+  let c = CAU_NHOM.get(path);
+  if (c && !coGiaRe(path)) c = c.replace(/\s*giá rẻ,?(?=\s|$)/gi, ""); // chỉ trang có câu giá rẻ mới ghi giá rẻ (anh 17/12/2026)
   return c ? `${c} — cập nhật ${thangHienTai()}.` : undefined;
 }
 
@@ -1004,7 +1005,10 @@ export function cauTuKhoa(path: string): string | undefined {
 export type TuKhoaTrang = { cau: string; href?: string };
 const NHOM_DAY = new Map((nhomTuKhoa as { url: string; loi: string; longtail: string[] }[]).map((x) => [x.url, x]));
 export function loiNhom(path: string): string | undefined {
-  return tuKhoaCuaTrang(path)?.loi || NHOM_DAY.get(path)?.loi;
+  const t = tuKhoaCuaTrang(path) as { loi?: string; ds: string[]; title?: string } | undefined;
+  if (!t?.loi) return NHOM_DAY.get(path)?.loi;
+  const cau = ghepCauLongtail(path, [t.loi], t.title, t.loi)[0].cau; // seed "mua bán đất" → tiêu đề khối "Mua bán đất Đà Nẵng"
+  return cau.charAt(0).toLocaleUpperCase("vi") + cau.slice(1);
 }
 // TRANG ĐANG MANG TỪ KHOÁ của một trang đích (03/12/2026): trang đích đang mở → chính nó; chưa mở (chưa có tin, dạng web chưa có)
 // → trang cha gần nhất đang mở, giữ tỉnh: /mua-ban/nha/da-nang/phuong-x → /mua-ban/nha/da-nang → /mua-ban/da-nang → /mua-ban.
@@ -1028,16 +1032,88 @@ export function trangGom(dich: string, tin: Listing[]): string {
   return tinh && mo.has(`/${p[0]}/${tinh}`) ? `/${p[0]}/${tinh}` : "/" + p[0];
 }
 const TINH_SLUG_SET = new Set(["da-nang", "hue", "khanh-hoa", "gia-lai", "lam-dong", "dak-lak", "quang-tri", "quang-ngai"]);
+// LONGTAIL TRÊN ADMIN = CHỈ ĐẶC ĐIỂM, MỖI ĐẶC ĐIỂM GHI MỘT LẦN (anh 17/12/2026: "longtail chỉ là đặc điểm… cấu trúc trang web để bot Google
+// đọc được đúng câu longtail có đặc điểm đó") → web tự ghép SEED của chính URL + đặc điểm thành câu đủ:
+//   "gần biển" → "Nhà đất Đà Nẵng gần biển" · "đất nền hòa xuân" (đã có loại hình) → "đất nền hòa xuân Đà Nẵng" · "biển Đà Nẵng" (đã có
+//   nơi) → "Nhà đất biển Đà Nẵng" · câu đã đủ loại hình + nơi, câu seed → giữ nguyên văn anh ghi.
+// GHÉP THÔNG MINH (anh 17/12/2026: "nhà đất Đà Nẵng đương nhiên hiểu là mua bán… phải ghép logic"): giá / đặc điểm đứng SAU nơi ("đất Đà Nẵng giá từ
+// 1 tỷ"), tên khu / dự án đứng TRƯỚC nơi ("nhà đất Golden Hills Đà Nẵng"), "bảng giá", "ký gửi" đứng đầu câu; trang bán không cần chữ "mua bán".
+const CO_LOAI = /^(giá )?((mua bán|mua|bán|cho thuê|thuê|cần bán|cần thuê) )?(nhà|đất|đât|bất động sản|căn hộ|chung cư|condotel|shophouse|biệt thự|villa|penthouse|duplex|studio|officetel|phòng trọ|nhà trọ|trọ|căn|bất đông sản|bđs|noxh|kho|xưởng|văn phòng|mặt bằng|cửa hàng|ki ốt|tòa nhà|toà nhà|khách sạn|homestay|trang trại)(?=\s|$|,)/iu;
+const BO_MUC = /^(mua bán|bán|cho thuê|thuê)\s+/i;
+// chữ mở đầu một ĐẶC ĐIỂM (giá, vị trí, view, nội thất, pháp lý…) — phân biệt với tên khu / tên loại
+const LA_DAC_DIEM = /^(giá|dưới|trên|từ|khoảng|view|hướng|gần|ven|sát|cách|trực diện|ngay|cần|chính chủ|có|không|đã|đang|sắp|full|đầy đủ|đủ|nội thất|tiện ích|theo|dài hạn|ngắn hạn|cho|để|đường|mặt tiền đường|ngột|giảm|rẻ|tốt|đẹp|mới|cao cấp|tầng|pháp lý|sổ|sở hữu|đáng|dòng|khai thác|trung tâm|lô|vệt|khu (dân cư|yên|văn|sầm|phố|du lịch)|phố (cổ|sầm)|chỗ|chổ|thuận tiện|thuê|khách (nước|thuê)|sân|phù hợp|mở|diện tích|vị trí|tiện|an ninh)(?=\s|$|,)|^\d+([.,]\d+)?\s*(-|tỷ|triệu|pn|phòng|mặt tiền|m)/iu;
+const DAU_CAU = /^(bảng giá|giá bán|giá thuê|ký gửi)(?=\s|$)/iu;
+export function ghepCauLongtail(url: string, ds: string[], title = "", loi1 = ""): { goc: string; cau: string }[] {
+  const thue = url.startsWith("/cho-thue"), doan = url.split("/").filter(Boolean).slice(1);
+  const cat = findCategory(danhMuc(thue ? "thue" : "ban"), doan[0] ?? "");
+  // NƠI = đoạn URL sâu nhất không phải loại hình / đặc điểm; chữ lấy đúng như anh ghi trong seed, Title ("Hòa Xuân", "FPT Plaza")
+  let noi = "";
+  for (const d of doan.slice(cat ? 1 : 0).reverse()) {
+    if (timKieuTruc(d)) continue;
+    const g = d.replace(/^(phuong|xa|dac-khu)-/, "");
+    noi = [loi1, title, ...ds].map((x) => doanTheoSlug(x, g)).find((x) => x && /\p{Lu}/u.test(x)) ?? timKhuVuc(g)?.name ?? ds.map((x) => doanTheoSlug(x, g)).find(Boolean) ?? "";
+    if (noi) break;
+  }
+  if (!noi) return ds.map((goc) => ({ goc, cau: goc }));
+  // SEED = câu seed đầu tiên anh ghi có loại hình; thiếu nơi thì web thêm nơi; không ghi seed → loại hình của URL + nơi
+  const goc1 = [loi1, ds[0] ?? ""].find((x) => x && CO_LOAI.test(x) && !LA_DAC_DIEM.test(x.replace(CO_LOAI, "").trim())) ?? "";
+  const tenLoai = cat ? cat.label.toLocaleLowerCase("vi").replace("căn hộ chung cư", "căn hộ") : "nhà đất";
+  const seed = !goc1 ? `${thue ? "cho thuê " : ""}${tenLoai} ${noi}` : `-${slugKhuVuc(goc1)}-`.includes(`-${slugKhuVuc(noi)}-`) ? goc1 : `${goc1.replace(/\s+(tại|ở)\s+.*$/i, "")} ${noi}`;
+  const s = slugKhuVuc(noi), truoc = seed.slice(0, seed.toLocaleLowerCase("vi").indexOf(noi.toLocaleLowerCase("vi"))).trim();
+  const co = (c: string) => `-${slugKhuVuc(c)}-`.includes(`-${s}-`);
+  const duAn = !url.split("/").some((x) => x !== s && x.endsWith(`-${s}`)) && !timKhuVuc(s) && !THANH_PHO.some((t) => t.slug === s); // nơi là tên dự án
+  const loi = thue ? seed : seed.replace(BO_MUC, ""), loaiDau = thue ? truoc : truoc.replace(BO_MUC, ""); // trang bán: người đọc và Google tự hiểu là mua bán
+  return ds.map((goc) => {
+    let c = goc.trim().replace(/\s+/g, " ").replace(/(^|\s)(\S+)\s+\2(?=\s|$)/giu, "$1$2"); // "nhà đất đất biển" → "nhà đất biển"
+    if (thue && /^cho thuê /i.test(c) && LA_DAC_DIEM.test(c.slice(9))) c = c.slice(9); // "cho thuê theo tháng" → "theo tháng"
+    if (co(c)) return { goc, cau: CO_LOAI.test(c) || DAU_CAU.test(c) ? c : `${loaiDau} ${c}`.trim() };
+    const dau = DAU_CAU.exec(c)?.[0];
+    if (dau) { const sau = c.slice(dau.length).trim(); return { goc, cau: CO_LOAI.test(sau) ? `${c} ${noi}` : `${dau} ${loi.replace(BO_MUC, "")} ${sau}`.trim() }; }
+    if (CO_LOAI.test(c) && !/^giá (từ|dưới|trên|rẻ|tốt|\d)/i.test(c)) {
+      // loại hình + (tên khu) + [nơi] + đặc điểm
+      const w = c.split(" "), bd = (CO_LOAI.exec(c)?.[0] ?? "").trim().split(" ").length;
+      let k = w.length;
+      for (let x = bd; x < w.length; x++) if (LA_DAC_DIEM.test(w.slice(x).join(" "))) { k = x; break; }
+      if (/^căn$/i.test(w[0]) && !/^hộ$/i.test(w[1] ?? "")) k = w.length; // "căn 2 phòng ngủ", "căn góc"
+      const cau = [w.slice(0, k).join(" "), noi, w.slice(k).join(" ")].filter(Boolean).join(" ");
+      return { goc, cau: thue && !/thuê/i.test(cau) ? `cho thuê ${cau}` : cau }; // trang thuê: "nhà riêng" → "cho thuê nhà riêng Đà Nẵng"
+    }
+    // tên khu / dự án / đường (viết hoa) → đứng trước nơi; trang dự án thì nối sau tên dự án
+    if (!LA_DAC_DIEM.test(c) && !duAn) return { goc, cau: `${loaiDau} ${c} ${noi}` };
+    return { goc, cau: `${loi} ${c}` };
+  });
+}
+// Ý riêng của Title + đặc điểm của nhóm từ khoá → cách xếp tin của đúng trang đó (filters.nhomTrang)
+const CHU_CHUNG = new Set("mua ban cho thue can tai o gia re tot tu duoi ty trieu nha dat nen du an bat dong san bds can ho chung cu rieng nguyen mat pho tien tang lien ke biet thu villa shophouse thuong mai condotel kho xuong bai bang van phong tro lau dai moi nhat va view ven gan bien chinh chu kdt khu do thi city thang dich vu tp thanh pho".split(" "));
+export function nhomTrangCua(dk: DieuKien): Partial<Filters> {
+  const url = duongDan(dk), t = tuKhoaCuaTrang(url) as { title?: string; ds?: string[] } | undefined;
+  if (!t) return {};
+  const coSan = new Set([...url.split(/[/-]/), ...slugKhuVuc(`${tieuDe(dk)} ${dk.tinh.name} ${oldNamesOf(dk.tinh.name).join(" ")}`).split("-")]);
+  // cụm từ 2 chữ liền nhau trong Title mà URL không có ("cao cấp", "Phú Thủy"); chữ chung, tháng / năm không tính
+  const uu: string[] = [];
+  let cum: string[] = [];
+  for (const w of [...slugKhuVuc((t.title ?? "").replace(/T?\d{1,2}\/\d{4}/g, " ")).split("-"), ""]) {
+    if (w && !coSan.has(w) && !CHU_CHUNG.has(w) && !/^t?\d+$/.test(w)) { cum.push(w); continue; }
+    if (cum.length >= 2) uu.push(cum.join("-"));
+    cum = [];
+  }
+  const lq = (t.ds ?? []).filter((c) => !/giá|tỷ|triệu/i.test(c) && c.trim().split(/\s+/).length >= 2 && !CO_LOAI.test(c.trim())).slice(0, 40);
+  // TITLE LÀ CHUẨN: Title ghi "giá rẻ" mà URL là trang chung (vd /mua-ban/dat/da-nang "Mua bán đất Đà Nẵng giá rẻ") → tin xếp theo giá như trang giá rẻ
+  const loc = boLocCua(dk).dacDiem ?? [];
+  return { nhomTrang: { uu, lq }, ...(!dk.dacDiem && !loc.includes("giá rẻ") && coGiaRe(url) ? { dacDiem: ["giá rẻ", ...loc] } : {}) };
+}
+// đoạn URL là đặc điểm / mức giá (gia-re, view-bien…), không phải nơi hay loại hình
+const timKieuTruc = (d: string) => !!(trucCua("ban", d) || trucCua("thue", d));
 export function tuKhoaTrang(path: string, tin: Listing[]): TuKhoaTrang[] {
   // bản Admin nạp (sheet "Kế hoạch") thắng bản trong mã: câu của chính trang + câu của các trang đích chưa mở gom về trang này
   const tat = tatCaTuKhoaTrang();
-  const ds = tat.length ? [...new Map(tat.filter(([u]) => u === path || trangGom(u, tin) === path).flatMap(([, x]) => x.ds).map((c) => [c.toLowerCase(), c])).values()] : null;
-  const n = ds ? { longtail: ds } : NHOM_DAY.get(path);
-  if (!n || !n.longtail.length) return [];
+  const ds = tat.length ? [...new Map(tat.filter(([u]) => u === path || trangGom(u, tin) === path).flatMap(([u, x]) => ghepCauLongtail(u, x.ds, (x as { title?: string }).title, x.loi)).map((c) => [c.cau.toLowerCase(), c])).values()] : null;
+  const n = ds ? { longtail: ds } : { longtail: (NHOM_DAY.get(path)?.longtail ?? []).map((c) => ({ goc: c, cau: c })) };
+  if (!n.longtail.length) return [];
   const mo = new Set(trangIndex(tin).map((p) => p.path));
   const boDau = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return n.longtail.map((c) => {
-    const cau = c.charAt(0).toLocaleUpperCase("vi") + c.slice(1);
+  return n.longtail.map(({ goc: c, cau: day }) => {
+    const cau = day.charAt(0).toLocaleUpperCase("vi") + day.slice(1);
     const thu: string[] = [];
     if (/giá rẻ|\brẻ\b/.test(c)) thu.push(`${path}/${GIA_RE_SLUG}`);
     if (/gần biển|ven biển|sát biển/.test(c)) thu.push(`${path}/gan-bien`);

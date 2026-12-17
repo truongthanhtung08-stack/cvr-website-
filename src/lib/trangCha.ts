@@ -3,6 +3,8 @@ import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
 import { trangChaChuaCoTin, khop, duongDan, danhDauGiaRe, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
+import type { Listing } from "@/lib/data";
+import { cungDuAn, type Filters } from "@/lib/filters";
 import { cayLoaiHinh } from "@/lib/categories";
 
 // Chỉ dùng ở máy chủ (route pSEO): bảng phường/xã 34 tỉnh nặng, không đưa vào mã trình duyệt.
@@ -47,4 +49,14 @@ export async function trangChaNeuRong(dk: DieuKien): Promise<string | null> {
     return cha && cha.slug !== dk.cat.slug ? `/${p[0]}/${cha.slug}/${p[2]}` : `/${p[0]}/${p[2]}`;
   }
   return `/${p.slice(0, -1).join("/")}`;
+}
+
+/** Phường / xã của dự án (anh 17/12/2026): theo hồ sơ Admin, chưa có hồ sơ thì theo chính tin của dự án (mục nào cũng được, còn hay hết hạn) */
+export async function noiCuaDuAn(dk: DieuKien, tin: Listing[]): Promise<Partial<Filters>> {
+  if (!dk.duAn) return {};
+  const { slug, ten } = dk.duAn;
+  const ho = (await getProjects().catch(() => [])).find((p) => p.slug === slug || cungDuAn(p.name, ten));
+  const dc = ho?.diaChiMoi ?? tin.find((l) => cungDuAn(l.projectSlug || l.projectName, slug))?.location ?? "";
+  const ward = dc.split(",").map((x) => x.trim()).find((x) => /^(Phường|Xã|Đặc khu) /i.test(x));
+  return ward && dc.includes(dk.tinh.name) ? { noiDuAn: { duAn: ten, province: dk.tinh.name, ward } } : {};
 }

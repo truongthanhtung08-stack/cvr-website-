@@ -116,7 +116,7 @@ export const saleCategories: Category[] = [
     types: ["Khu nghỉ dưỡng"],
   },
   {
-    slug: "kho-nha-xuong", label: "Kho, nhà xưởng",
+    slug: "kho-nha-xuong", label: "Đất, kho bãi, nhà xưởng",
     h1: "Bán kho, nhà xưởng", tuKhoa: "Bán kho xưởng", title: `Bán kho, nhà xưởng, đất công nghiệp`,
     desc: `Mua bán kho bãi, nhà xưởng và đất công nghiệp.`,
     types: ["Kho / Nhà xưởng", "Đất công nghiệp"],
@@ -214,7 +214,7 @@ export const rentCategories: Category[] = [
   },
   {
     // Bỏ chữ "đất" (12/11/2026): Cho thuê đã có mục Đất riêng — hai mục cùng chữ "đất" làm khách chọn nhầm
-    slug: "kho-nha-xuong", label: "Kho, nhà xưởng",
+    slug: "kho-nha-xuong", label: "Đất, kho bãi, nhà xưởng",
     h1: "Cho thuê kho, nhà xưởng", tuKhoa: "Cho thuê kho xưởng", title: `Cho thuê kho bãi, nhà xưởng`,
     desc: `Cho thuê kho bãi, nhà xưởng.`,
     types: ["Thuê đất / Nhà xưởng / Kho bãi"],
@@ -232,7 +232,7 @@ export const rentCategories: Category[] = [
 // gồm mọi loại nhà. Trang /mua-ban/nha/<tỉnh>…; cổng chống trùng tự giữ một trong "nhà" / "nhà riêng".
 export const saleNhaPseo: Category = {
   slug: "nha", label: "Nhà", h1: "Bán nhà", title: "Bán nhà", desc: "Mua bán nhà",
-  types: ["Nhà riêng", "Nhà mặt phố", "Nhà biệt thự / Liền kề", "Shophouse / Nhà phố thương mại"],
+  types: ["Nhà riêng", "Nhà mặt phố", "Nhà biệt thự / Liền kề", "Shophouse / Nhà phố thương mại", "Villa / Biệt thự biển"], // Nhà = mọi loại nhà (anh 17/12/2026)
 };
 export const rentNhaPseo: Category = {
   slug: "nha", label: "Nhà", h1: "Cho thuê nhà", title: "Cho thuê nhà", desc: "Cho thuê nhà",

@@ -14,11 +14,12 @@ import { tierRank } from "@/lib/packages";
 import type { Listing } from "@/lib/data";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { getArticles } from "@/lib/contentDb";
-import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
+import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, nhomTrangCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
 import { tieuDeGoogle } from "@/lib/thang";
 import { titleTep, tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";
 import { giaMoiM2 } from "@/lib/chiSoGia";
+import { noiCuaDuAn } from "@/lib/trangCha";
 
 // ============================================================================
 // TEMPLATE 1 — DYNAMIC LISTING (pSEO). Dùng chung cho mọi trục: loại × tỉnh, phường,
@@ -82,7 +83,7 @@ export default async function TrangPseo({ dk }: { dk: DieuKien }) {
   // MỌI trục hiện kết quả qua CÙNG bộ lọc của web (pseo.ts boLocCua, anh 26/11/2026): 100% → chính xác → tương đối → liên quan,
   // mỗi mức VIP → còn hạn → hết hạn → ngày đăng. Đặc điểm / kiệt / đường đi qua ô từ khoá.
   // trang top cũng xếp tin ĐÚNG như bộ lọc (anh 10/12/2026 23:10: "không top gì hết" · "kết quả đúng bộ lọc")
-  const boLoc = boLocCua(dk);
+  const boLoc = { ...boLocCua(dk), ...(await noiCuaDuAn(dk, [...listings, ...hetHan])), ...nhomTrangCua(dk) };
   const quaTuKhoa = !!(dk.giaRe || dk.dacDiem || dk.kiet || dk.duong);
   const soLieu = soLieuTrang(items, dk.muc, !giuSoCu(path));
   // Trang 1 máy chủ dựng sẵn (lib/ketQuaDau, 21/10/2026): HTML có tin thật khách nhìn thấy — thay khung chờ + danh sách ẩn cũ
