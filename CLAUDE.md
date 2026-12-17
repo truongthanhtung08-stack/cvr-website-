@@ -60,18 +60,19 @@ nằm ở Admin → Tổng quan, không gửi email lại. Sửa / thêm đườ
 1. **Nhóm từ khoá trên Admin = Seed + Longtail.** Longtail CHỈ ghi đặc điểm, mỗi đặc điểm một lần ("gần biển", "giá từ 1 - 2 tỷ") để tránh trùng.
    Web tự ghép Seed + đặc điểm thành câu đủ cho bot Google đọc ("Nhà đất Đà Nẵng gần biển") — `pseo.ts ghepCauLongtail`.
 2. **Trang seed (Nhà đất + mọi loại hình):** xếp theo thời gian đăng và VIP (cùng thời gian, cùng đặc điểm thì VIP lên trước).
-3. **Trang giá rẻ (mọi loại hình):** xếp theo GIÁ, thấp → cao (thay luật 7 ngày của nhóm giá rẻ).
-4. **Trang đặc điểm (gần biển, view sông, view…):** đúng đặc điểm → đặc điểm liên quan → KHU VỰC liên quan (biển: Sơn Trà, Ngũ Hành Sơn, Nha Trang…, bảng
-   `KHU_BIEN` / `KHU_SONG` trong `locDanhSach.ts`). Tin khớp nhất đứng đầu TỐI ĐA 7 ngày (không có tin mới thì tin khớp kế tiếp tự lên thay); có tin khớp mới cập nhật là lên đầu ngay; quá 7 ngày nhường tin mới tương tự.
-5. **Trang dự án:** tin của dự án → chưa có thì tin PHƯỜNG / XÃ của dự án → rồi tin tương tự (`trangCha.ts noiCuaDuAn`).
-6. **Tin liên quan ghép bên dưới (trang ít tin phải có) = cùng mục đích → cùng tỉnh → đúng loại hình → loại cùng cha → cùng phường / xã → cùng giá, đặc điểm,
-   nhóm từ khoá → mới nhất.** Cùng tỉnh hết tin mới lấy tỉnh khác cùng loại. Đất chỉ ra đất (`locDanhSach.ts diemGoiY`).
-   **Mỗi trang (Title – URL) ra kết quả riêng theo seed, Title, nhóm từ khoá của trang đó** (`pseo.ts nhomTrangCua`).
+3. **Trang giá rẻ (mọi loại hình; cần bán gấp, giá giảm mạnh, giá tốt cùng nhóm giá rẻ):** CÙNG trang chung (mục đích + loại hình + địa điểm), chỉ ĐẢO VỊ TRÍ theo GIÁ thấp → cao. KHÔNG có tiêu chuẩn "giá rẻ" nào (bỏ luật dưới giá trung bình) (thay luật 7 ngày của nhóm giá rẻ).
+4. **Trang đặc điểm (chính chủ, view biển, sông, trung tâm…):** xếp theo chữ trong TIÊU ĐỀ và MÔ TẢ của từng tin → đặc điểm liên quan → KHU VỰC liên quan
+   (biển: Sơn Trà, Ngũ Hành Sơn, Nha Trang…; sông; trung tâm — bảng `KHU_LIEN_QUAN` trong `locDanhSach.ts`). Tin khớp nhất đứng đầu TỐI ĐA 7 ngày (không có tin mới thì tin khớp kế tiếp tự lên thay); có tin khớp mới cập nhật là lên đầu ngay; quá 7 ngày nhường tin mới tương tự.
+5. **Trang dự án (tin ↔ dự án ↔ phường / xã là MỘT khối; mỗi dự án thuộc một địa điểm nhất định):** tin của dự án → chưa có thì tin PHƯỜNG / XÃ của dự án → rồi tin tương tự (`trangCha.ts noiCuaDuAn`).
+6. **Tin liên quan ghép bên dưới (trang ít tin phải có) = cùng mục đích → cùng tỉnh → đúng loại hình → loại cùng cha → cùng phường / xã → cùng giá, đặc điểm
+   → NGÀY CẬP NHẬT mới nhất.** Nhóm không nói tới giá / đặc điểm: chỉ theo địa điểm + loại hình + ngày cập nhật. Cùng tỉnh hết tin mới lấy tỉnh khác cùng loại. Đất chỉ ra đất (`locDanhSach.ts diemGoiY`).
+   **Mỗi trang (Title – URL) ra kết quả riêng theo seed + Title của trang đó** (`pseo.ts nhomTrangCua`).
    **TITLE GOOGLE + SEED LÀ CHUẨN** (longtail có rất nhiều đặc điểm nên không lấy longtail làm chuẩn): Title có "giá rẻ" → xếp theo giá; chữ "Giá Rẻ" CHỈ hiện
    khi trang có câu giá rẻ (web không tự thêm); tháng mm/yyyy trong Title tự cập nhật.
 7. **Mọi khu vực + mọi loại hình lấy cặp "Nhà đất Đà Nẵng" + "Nhà đất Đà Nẵng giá rẻ" làm chuẩn**, dùng chung kiểu nhóm từ khoá của Đà Nẵng** (tệp `SEO\Plan SEO - pSEO\NHOM KEYWORD\`) — ANH NHẬP TAY mọi trang; Claude chỉ lo cấu trúc trang.
    Cây loại hình: **Nhà đất = tất cả** · **Nhà = mọi loại nhà** (riêng, mặt phố, biệt thự, liền kề, shophouse, villa) · **Căn hộ chung cư = mọi loại căn hộ** ·
    **BĐS công nghiệp = đất, kho bãi, nhà xưởng** (`/kho-nha-xuong`). Anh ghi loại hình con dưới nhóm cha ("nhà riêng", "biệt thự") → web phải hiểu và ghép thành câu.
+   8 khu vực dùng CHUNG một cấu trúc; đặc điểm riêng từng khu vực và trang mới do ANH TỰ TẠO — Claude chỉ lo cấu trúc + cách xếp kết quả.
 8. **CHỈ ANH index** (anh nhắc lại 17/12: "tôi là người duy nhất index"). Không chặn anh ở Admin. **CHỈ PUSH khi anh cho phép.** Chuẩn bị đủ môi trường trước khi làm. Không hiểu thì HỎI.
 
 ## ⭐ LỘ TRÌNH SỬA TỪ KHOÁ → WEB → GOOGLE (anh chốt 05/12/2026: "tạo, sửa, thêm bớt URL, Trang, Từ khoá, Title — nạp lên web để Google cập nhật nhanh nhất")

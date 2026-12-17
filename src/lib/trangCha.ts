@@ -1,7 +1,7 @@
 import { provincesNew } from "@/lib/provincesNew";
 import { getProjects } from "@/lib/contentDb";
 import { slugKhuVuc, type KhuVuc } from "@/lib/khuVuc";
-import { trangChaChuaCoTin, khop, duongDan, danhDauGiaRe, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
+import { doanTheoSlug, trangChaChuaCoTin, khop, duongDan, danhDauGiaRe, TRANG_TOP, type Muc, type DieuKien } from "@/lib/pseo";
 import { getListings, getListingsHetHan } from "@/lib/listingsDb";
 import type { Listing } from "@/lib/data";
 import { cungDuAn, type Filters } from "@/lib/filters";
@@ -51,12 +51,20 @@ export async function trangChaNeuRong(dk: DieuKien): Promise<string | null> {
   return `/${p.slice(0, -1).join("/")}`;
 }
 
-/** Phường / xã của dự án (anh 17/12/2026): theo hồ sơ Admin, chưa có hồ sơ thì theo chính tin của dự án (mục nào cũng được, còn hay hết hạn) */
+/** PHƯỜNG / XÃ CỦA DỰ ÁN (anh 17/12/2026: "mỗi dự án đều thuộc một địa điểm nhất định") — trong đúng tỉnh của trang (Vicoland Huế ≠ Vicoland Đà Nẵng):
+ *  ① địa chỉ hồ sơ Admin → ② nơi của đa số tin thuộc dự án (theo trường Dự án, rồi theo tên trong tiêu đề; bán hay thuê, còn hay hết hạn) */
 export async function noiCuaDuAn(dk: DieuKien, tin: Listing[]): Promise<Partial<Filters>> {
   if (!dk.duAn) return {};
-  const { slug, ten } = dk.duAn;
-  const ho = (await getProjects().catch(() => [])).find((p) => p.slug === slug || cungDuAn(p.name, ten));
-  const dc = ho?.diaChiMoi ?? tin.find((l) => cungDuAn(l.projectSlug || l.projectName, slug))?.location ?? "";
-  const ward = dc.split(",").map((x) => x.trim()).find((x) => /^(Phường|Xã|Đặc khu) /i.test(x));
-  return ward && dc.includes(dk.tinh.name) ? { noiDuAn: { duAn: ten, province: dk.tinh.name, ward } } : {};
+  const { slug, ten } = dk.duAn, tinh = dk.tinh.name;
+  const phuong = (diaChi = "") => (diaChi.endsWith(tinh) ? diaChi.split(",").map((x) => x.trim()).find((x) => /^(Phường|Xã|Đặc khu) /i.test(x)) : undefined);
+  const dem = (ds: Listing[]) => {
+    const so = new Map<string, number>();
+    for (const l of ds) { const p = phuong(l.location); if (p) so.set(p, (so.get(p) ?? 0) + 1); }
+    return [...so].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+  const hoSo = (await getProjects().catch(() => [])).filter((p) => p.slug === slug || cungDuAn(p.name, ten));
+  const ward = hoSo.map((p) => phuong(p.diaChiMoi)).find(Boolean)
+    ?? dem(tin.filter((l) => cungDuAn(l.projectSlug || l.projectName, slug)))
+    ?? dem(tin.filter((l) => doanTheoSlug(l.title, slug)));
+  return ward ? { noiDuAn: { duAn: ten, province: tinh, ward } } : {};
 }

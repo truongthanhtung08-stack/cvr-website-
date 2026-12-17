@@ -19,10 +19,11 @@ export const laLoiUuTien = (duong: string): boolean => !!bang[duong]?.uuTien;
 // (Tỉnh thành · Mục đích · Seed · Longtail · Title Google · Trang / URL) → site_content tu_khoa_loi.tuKhoaTrang = { đường dẫn: [Seed…, Longtail…] }
 // → khối "Tìm kiếm phổ biến" đọc ở đây. Khoá = TRANG ĐÍCH logic (vd phường); trang đích chưa mở (chưa có tin) thì từ khoá hiện ở trang cha gần nhất đang mở — pseo.trangGom. Chưa nạp → pseo.ts dùng bản src/data/nhom-tu-khoa.json. Không cần Push.
 // top: trang anh ghi hạng #1–10 ở Admin (anh 10/12/2026: "trang đã có top để nguyên") — giữ Title đang chạy, xếp tin như cũ, chỉ thêm từ khoá
-type TuTrang = Record<string, { loi?: string; ds: string[]; title?: string; ngay?: string; top?: boolean }>;
+export type DongTuTrang = { loi?: string; ds: string[]; title?: string; ngay?: string; top?: boolean };
+type TuTrang = Record<string, DongTuTrang>;
 let tuTrang: TuTrang | null = null;
 export function datTuKhoaTrang(t: TuTrang) { if (JSON.stringify(t) !== JSON.stringify(tuTrang)) { tuTrang = t; phienBan++; } }
-export const tatCaTuKhoaTrang = (): [string, { loi?: string; ds: string[] }][] => (tuTrang ? Object.entries(tuTrang) : []);
+export const tatCaTuKhoaTrang = (): [string, DongTuTrang][] => (tuTrang ? Object.entries(tuTrang) : []);
 export const tuKhoaCuaTrang = (duong: string) => tuTrang?.[duong];
 // TITLE GOOGLE = TIÊU ĐỀ TRANG (anh 04/12/2026: "Title Google và title trên web là 1"): cột "Title Google" của sheet "Kế hoạch" là <title> + H1
 // của đúng URL đó. Trang đang top không mang (route Admin bỏ khi nạp — giuSoCu). Chưa nạp / không có → web giữ công thức cũ.

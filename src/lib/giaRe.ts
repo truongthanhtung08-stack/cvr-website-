@@ -6,6 +6,9 @@ import { normalizeVi } from "@/lib/filters";
 // 10/12/2026: "tôi duyệt là phải lên web và ra đúng kết quả"): tin giá rẻ = giá/m² (giaMoiM2 — đúng mẫu số theo loại hình) THẤP HƠN trung
 // bình của tin cùng mục đích + cùng tỉnh + cùng loại hình (nhóm từ 3 tin có giá/m²). Trước đây bộ lọc lấy "1/3 tin giá thấp nhất" còn trang
 // URL lấy "dưới trung bình" → trang giá rẻ ra lẫn tin không thuộc trang.
+/** Chữ cùng nhóm giá rẻ trong tiêu đề / mô tả / Title trang (anh 17/12/2026: "cần bán gấp, giá giảm mạnh, giá rẻ… thì liên quan đến giá rẻ") */
+export const CHU_GIA_RE = /giá (rẻ|tốt|hời|giảm)|bán gấp|cần bán nhanh|giảm giá|hạ giá|cắt lỗ|giảm (sâu|mạnh)|ngộp|ngột bank/i;
+
 export function tinGiaRe(tin: Listing[]): Set<string> {
   const nhom = new Map<string, { id: string; v: number }[]>();
   for (const l of tin) {

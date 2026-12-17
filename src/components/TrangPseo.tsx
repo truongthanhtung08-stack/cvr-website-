@@ -14,7 +14,7 @@ import { tierRank } from "@/lib/packages";
 import type { Listing } from "@/lib/data";
 import { getListings, getListingsHetHan, getTinXetTrang } from "@/lib/listingsDb";
 import { getArticles } from "@/lib/contentDb";
-import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, nhomTrangCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, thangHienTai, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
+import { TRANG_DONG_BANG, TRANG_GIU_THEM, TRANG_TOP, danhDauGiaRe, tinTuongTuTrang, boLocCua, nhomTrangCua, giuSoCu, duongDan, duongDanPhanCap, khop, lienKetCho, moTa, soLieuTrang, tatCaTrang, tieuDe, titleGoogle, cauTuKhoa, tuKhoaTrang, loiNhom, type DieuKien } from "@/lib/pseo";
 import { tieuDeGoogle } from "@/lib/thang";
 import { titleTep, tuKhoaCuaTrang } from "@/lib/tuKhoaLoiStore";
 import { trangGiaNhaDat } from "@/lib/giaNhaDat";

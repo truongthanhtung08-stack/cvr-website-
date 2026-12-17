@@ -383,9 +383,9 @@ export type Filters = {
   giuThuTu?: boolean;
   /** Trang dự án: phường / xã của dự án — dự án chưa có tin thì tin phường / xã này lên trước (anh 17/12/2026) */
   noiDuAn?: { duAn: string; province: string; ward: string };
-  /** Trang anh tạo ở Admin (anh 17/12/2026: "kết quả khác nhau theo câu seed và Title, theo nhóm từ khoá liên quan"): `uu` = ý riêng của Title
-   *  mà URL không có ("cao cấp", "Diên Điền") → tin ghi đúng ý đó lên trước; `lq` = đặc điểm của nhóm từ khoá → xếp tin tương tự */
-  nhomTrang?: { uu: string[]; lq: string[] };
+  /** Trang anh tạo ở Admin (anh 17/12/2026: "kết quả khác nhau theo câu seed và Title"): `uu` = ý riêng của Title mà URL không có
+   *  ("cao cấp", "Diên Điền") → tin ghi đúng ý đó lên trước */
+  nhomTrang?: { uu: string[] };
   keyword: string;
   // TRƯỜNG RIÊNG MỤC DỰ ÁN (chủ dự án 01/11/2026: bộ lọc chung, bổ sung cho dự án các trường theo chuẩn tra cứu dự án) — không bắt
   // buộc, Mua bán / Cho thuê không dùng: loaiDuAn = slug nhóm loại hình dự án (projectCategories), tinhTrang, chuDauTu = tên chủ đầu tư
